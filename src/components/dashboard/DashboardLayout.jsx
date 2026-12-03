@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
     Home, Calendar, CheckSquare, Clock, User, LogOut,
-    Menu, X, Bell, Briefcase, FileText, Shield, Heart, Lightbulb, Activity, FolderOpen, Users
+    Menu, X, Bell, Briefcase, FileText, Shield, Heart, Lightbulb, Activity, FolderOpen, Users, BookOpen
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -15,6 +15,7 @@ export default function DashboardLayout({ children }) {
     const { user, logout } = useAuth();
     const [notifications, setNotifications] = useState([]);
     const [showNotifications, setShowNotifications] = useState(false);
+    const [hasBlogTickets, setHasBlogTickets] = useState(false);
 
     useEffect(() => {
         const handleResize = () => {
@@ -35,6 +36,13 @@ export default function DashboardLayout({ children }) {
     useEffect(() => {
         if (user?.id) {
             fetchNotifications();
+            supabase
+                .from('blog_knowledge_tickets')
+                .select('*', { count: 'exact', head: true })
+                .or(`preparer_id.eq.${user.id},reviewer_id.eq.${user.id}`)
+                .then(({ count }) => {
+                    if (count > 0) setHasBlogTickets(true);
+                });
         }
     }, [user]);
 
@@ -82,6 +90,17 @@ export default function DashboardLayout({ children }) {
 
     if (user?.isOnboardingTeam) {
         menuItems.unshift({ icon: User, label: "Onboarding", path: "/dashboard/onboarding" });
+    }
+
+    const isBlogPodMember =
+        (user?.managed_projects || []).some(
+            p => (p.project_code === 'PRJ-004' || p.id === '1736f19b-817-4bc5-888b-a412f464e03a') &&
+                (p.manager_id === user?.id || (Array.isArray(p.sub_head_ids) && p.sub_head_ids.includes(user?.id)))
+        ) ||
+        hasBlogTickets;
+
+    if (isBlogPodMember) {
+        menuItems.unshift({ icon: BookOpen, label: "Blog & Knowledge", path: "/blog-knowledge" });
     }
 
     if (user?.isITAdmin) {

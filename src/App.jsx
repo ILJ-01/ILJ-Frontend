@@ -53,6 +53,7 @@ import ItAdminHub from "./pages/dashboard/ItAdminHub";
 import OnboardingHub from "./pages/dashboard/OnboardingHub";
 import MasterSheet from "./pages/dashboard/MasterSheet";
 import PodManagementHub from "./pages/dashboard/PodManagementHub";
+import BlogKnowledgePodPage from "./pages/BlogKnowledgePodPage";
 
 // Helper components for routing structure
 import { useAuth } from "./context/AuthContext";
@@ -146,6 +147,7 @@ function App() {
             <Route path="/admin/add-project" element={<AdminAddProject />} />
             <Route path="/admin/edit-project/:id" element={<AdminEditProject />} />
             <Route path="/admin/inquiries" element={<AdminInquiries />} />
+            <Route path="/blog-knowledge" element={<BlogKnowledgePodPage />} />
 
             {/* Volunteer Dashboard Routes */}
             <Route path="/dashboard" element={<Navigate to="/dashboard/events" replace />} />
@@ -165,6 +167,7 @@ function App() {
             <Route path="/dashboard/onboarding" element={<ProtectedRoute><DashboardLayout><OnboardingHub /></DashboardLayout></ProtectedRoute>} />
             <Route path="/dashboard/master-sheet" element={<ProtectedRoute><DashboardLayout><MasterSheet /></DashboardLayout></ProtectedRoute>} />
             <Route path="/dashboard/pod-management" element={<ProtectedRoute><DashboardLayout><PodManagementHub /></DashboardLayout></ProtectedRoute>} />
+            <Route path="/dashboard/blog-knowledge" element={<Navigate to="/blog-knowledge" replace />} />
 
           </Routes>
         </div>

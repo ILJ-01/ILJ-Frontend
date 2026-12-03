@@ -1,4 +1,4 @@
-# Frontend Architecture — File & Directory Map
+  # Frontend Architecture — File & Directory Map
 
 ## Root Directory Structure
 

@@ -13,6 +13,8 @@ const AdminEditProject = () => {
     const navigate = useNavigate();
     const { id } = useParams();
     const { user, loading: authLoading } = useAuth();
+    const [isAdminSession, setIsAdminSession] = useState(false);
+    const [sessionChecked, setSessionChecked] = useState(false);
     const [projectManagerId, setProjectManagerId] = useState(null);
     const [loading, setLoading] = useState(false);
     const [fetching, setFetching] = useState(true);
@@ -60,7 +62,10 @@ const AdminEditProject = () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) {
                 navigate('/admin');
+            } else {
+                setIsAdminSession(session.user?.email === 'admin@ilovejinshasan.org');
             }
+            setSessionChecked(true);
         };
         checkAuth();
 
@@ -72,17 +77,18 @@ const AdminEditProject = () => {
     }, [navigate, id, authLoading]);
 
     useEffect(() => {
-        if (authLoading || fetching) return;
+        if (authLoading || fetching || !sessionChecked) return;
         
         const isITAdmin = user?.isITAdmin;
+        const isCPOrVCP = user?.isCPOrVCP;
         const isRevaManager = formData.project_code === 'PRJ-010' && projectManagerId === user?.id;
         const isKivaManager = formData.project_code === 'PRJ-009' && projectManagerId === user?.id;
         
-        if (!isITAdmin && !isRevaManager && !isKivaManager) {
+        if (!isAdminSession && !isITAdmin && !isCPOrVCP && !isRevaManager && !isKivaManager) {
             alert("Unauthorized: You do not have permission to manage this pod.");
             navigate('/dashboard');
         }
-    }, [authLoading, fetching, user, formData.project_code, projectManagerId, navigate]);
+    }, [authLoading, fetching, sessionChecked, isAdminSession, user, formData.project_code, projectManagerId, navigate]);
 
     const fetchVolunteers = async () => {
         const { data, error } = await supabase

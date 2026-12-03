@@ -21,6 +21,7 @@ import AdminSTC from './admin/AdminSTC';
 import AdminKalyanMitras from './admin/AdminKalyanMitras';
 import AdminOpportunities from './admin/AdminOpportunities';
 import AdminSamarpanam from './admin/AdminSamarpanam';
+import BlogKnowledgeHub from './dashboard/BlogKnowledgeHub';
 
 const RANKS = [
     { title: "Volunteer", minHours: 0, minSTC: 0, order: 0 },
@@ -472,6 +473,7 @@ const AdminDashboard = () => {
                                 { id: 'volunteers', label: 'Volunteers', icon: Users },
                                 { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
                                 { id: 'projects', label: 'Pods', icon: LayoutGrid },
+                                { id: 'blog-knowledge', label: 'Blog & Knowledge', icon: BookOpen },
                                 { id: 'events', label: 'Events', icon: Calendar },
                                 { id: 'event-registrations', label: 'Event Registrations', icon: Ticket },
                                 { id: 'tasks', label: 'Tasks', icon: CheckSquare },
@@ -545,6 +547,9 @@ const AdminDashboard = () => {
                             </button>
                             <button onClick={() => setActiveTab('projects')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'projects' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <LayoutGrid className="h-4 w-4" /> Pods
+                            </button>
+                            <button onClick={() => setActiveTab('blog-knowledge')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'blog-knowledge' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                                <BookOpen className="h-4 w-4" /> Blog & Knowledge
                             </button>
                             <button onClick={() => setActiveTab('events')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'events' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Calendar className="h-4 w-4" /> Events
@@ -899,6 +904,11 @@ const AdminDashboard = () => {
                 {activeTab === 'samarpanam' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <AdminSamarpanam />
+                    </div>
+                )}
+                {activeTab === 'blog-knowledge' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <BlogKnowledgeHub adminMode />
                     </div>
                 )}
             </main>
