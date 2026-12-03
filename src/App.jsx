@@ -35,7 +35,6 @@ import "./styles/global.css";
 // Dashboard Imports
 import DashboardLayout from "./components/dashboard/DashboardLayout";
 
-import EventsPage from "./pages/dashboard/EventsPage";
 import TasksPage from "./pages/dashboard/TasksPage";
 import TimesheetPage from "./pages/dashboard/TimesheetPage";
 import ProfilePage from "./pages/dashboard/ProfilePage";
@@ -150,10 +149,9 @@ function App() {
             <Route path="/blog-knowledge" element={<BlogKnowledgePodPage />} />
 
             {/* Volunteer Dashboard Routes */}
-            <Route path="/dashboard" element={<Navigate to="/dashboard/events" replace />} />
+            <Route path="/dashboard" element={<Navigate to="/dashboard/assigned-projects" replace />} />
             <Route path="/dashboard/share-idea" element={<ProtectedRoute><DashboardLayout><VolunteerIdeas /></DashboardLayout></ProtectedRoute>} />
             <Route path="/dashboard/manager" element={<ProtectedRoute><DashboardLayout><ManagerHub /></DashboardLayout></ProtectedRoute>} />
-            <Route path="/dashboard/events" element={<ProtectedRoute><DashboardLayout><EventsPage /></DashboardLayout></ProtectedRoute>} />
             <Route path="/dashboard/tasks" element={<ProtectedRoute><DashboardLayout><TasksPage /></DashboardLayout></ProtectedRoute>} />
             <Route path="/dashboard/policies" element={<ProtectedRoute><DashboardLayout><PoliciesPage /></DashboardLayout></ProtectedRoute>} />
             <Route path="/dashboard/timesheet" element={<ProtectedRoute><DashboardLayout><TimesheetPage /></DashboardLayout></ProtectedRoute>} />

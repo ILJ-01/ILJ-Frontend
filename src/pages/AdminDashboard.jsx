@@ -10,7 +10,6 @@ import {
     Ban, AlertTriangle, CheckCircle2
 } from 'lucide-react';
 
-import AdminEvents from './admin/AdminEvents';
 import AdminTasks from './admin/AdminTasks';
 import AdminTimesheets from './admin/AdminTimesheets';
 import AdminAppraisals from './admin/AdminAppraisals';
@@ -19,7 +18,6 @@ import AdminEventRegistrations from './admin/AdminEventRegistrations';
 import AdminIdeas from './admin/AdminIdeas';
 import AdminSTC from './admin/AdminSTC';
 import AdminKalyanMitras from './admin/AdminKalyanMitras';
-import AdminOpportunities from './admin/AdminOpportunities';
 import AdminSamarpanam from './admin/AdminSamarpanam';
 import BlogKnowledgeHub from './dashboard/BlogKnowledgeHub';
 
@@ -35,7 +33,9 @@ const AdminDashboard = () => {
     const navigate = useNavigate();
     // Persist active tab in sessionStorage so it survives navigation to sub-pages
     const [activeTab, setActiveTab] = useState(() => {
-        return sessionStorage.getItem('adminActiveTab') || 'volunteers';
+        const saved = sessionStorage.getItem('adminActiveTab');
+        if (!saved || saved === 'events' || saved === 'opportunities') return 'volunteers';
+        return saved;
     });
 
     // Volunteers State
@@ -474,7 +474,6 @@ const AdminDashboard = () => {
                                 { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
                                 { id: 'projects', label: 'Pods', icon: LayoutGrid },
                                 { id: 'blog-knowledge', label: 'Blog & Knowledge', icon: BookOpen },
-                                { id: 'events', label: 'Events', icon: Calendar },
                                 { id: 'event-registrations', label: 'Event Registrations', icon: Ticket },
                                 { id: 'tasks', label: 'Tasks', icon: CheckSquare },
                                 { id: 'timesheets', label: 'Time Sheets', icon: Clock },
@@ -482,7 +481,6 @@ const AdminDashboard = () => {
                                 { id: 'inquiries', label: 'Inquiries', icon: Mail },
                                 { id: 'ideas', label: 'Ideas', icon: Lightbulb },
                                 { id: 'stc', label: 'Spiritual Tasks', icon: Activity },
-                                { id: 'opportunities', label: 'Opportunities', icon: Briefcase },
                                 { id: 'samarpanam', label: 'Samarpanam', icon: Heart },
                             ].map((item) => {
                                 const Icon = item.icon;
@@ -551,9 +549,6 @@ const AdminDashboard = () => {
                             <button onClick={() => setActiveTab('blog-knowledge')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'blog-knowledge' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <BookOpen className="h-4 w-4" /> Blog & Knowledge
                             </button>
-                            <button onClick={() => setActiveTab('events')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'events' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Calendar className="h-4 w-4" /> Events
-                            </button>
                             <button onClick={() => setActiveTab('event-registrations')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'event-registrations' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Ticket className="h-4 w-4" /> Registrations
                             </button>
@@ -574,9 +569,6 @@ const AdminDashboard = () => {
                             </button>
                             <button onClick={() => setActiveTab('stc')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'stc' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Activity className="h-4 w-4" /> STC
-                            </button>
-                            <button onClick={() => setActiveTab('opportunities')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'opportunities' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Briefcase className="h-4 w-4" /> Opportunities
                             </button>
                             <button onClick={() => setActiveTab('samarpanam')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'samarpanam' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Heart className="h-4 w-4" /> Samarpanam
@@ -851,13 +843,6 @@ const AdminDashboard = () => {
                     </div>
                 )}
 
-                {/* --- TAB CONTENT: EVENTS --- */}
-                {activeTab === 'events' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <AdminEvents />
-                    </div>
-                )}
-
                 {/* --- TAB CONTENT: TASKS --- */}
                 {activeTab === 'tasks' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -894,11 +879,6 @@ const AdminDashboard = () => {
                 {activeTab === 'stc' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <AdminSTC />
-                    </div>
-                )}
-                {activeTab === 'opportunities' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <AdminOpportunities />
                     </div>
                 )}
                 {activeTab === 'samarpanam' && (

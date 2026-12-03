@@ -594,8 +594,7 @@ export default function ManagerHub() {
                     { id: "team", label: "My Team", icon: Users },
                     { id: "approvals", label: "Approvals", icon: Clock, count: pendingTimesheets.length + pendingIdeas.length },
                     { id: "history", label: "History", icon: History },
-                    { id: "tasks", label: "Assign Tasks", icon: CheckSquare },
-                    { id: "opportunities", label: "Opportunities", icon: Award }
+                    { id: "tasks", label: "Assign Tasks", icon: CheckSquare }
                 ].map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;

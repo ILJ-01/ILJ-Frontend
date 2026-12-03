@@ -21,8 +21,7 @@ const TABS = [
     { id: 'team', label: 'Team Members', icon: Users },
     { id: 'approvals', label: 'Approvals', icon: Clock },
     { id: 'history', label: 'History', icon: History },
-    { id: 'tasks', label: 'Assign Tasks', icon: CheckSquare },
-    { id: 'opportunities', label: 'Opportunities', icon: Award }
+    { id: 'tasks', label: 'Assign Tasks', icon: CheckSquare }
 ];
 
 const PodManagementHub = () => {
@@ -2556,7 +2555,6 @@ const PodManagementHub = () => {
                                 {activeTab === 'approvals' && renderApprovalsTab()}
                                 {activeTab === 'history' && renderHistoryTab()}
                                 {activeTab === 'tasks' && renderTasksTab()}
-                                {activeTab === 'opportunities' && renderOpportunitiesTab()}
                                 {activeTab === 'schedule' && renderScheduleTab()}
                                 {activeTab === 'registrations' && renderRegistrationsTab()}
                             </>

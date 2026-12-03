@@ -146,37 +146,14 @@ export default function TasksPage() {
         <div className="space-y-6">
             <div>
                 <h2 className="text-2xl font-bold text-gray-900">Task Board</h2>
-                <p className="text-gray-500">Manage assigned tasks and discover new opportunities.</p>
-            </div>
-
-            {/* Tabs */}
-            <div className="flex flex-wrap gap-2 md:gap-4 border-b-0 md:border-b border-gray-200">
-                <button
-                    onClick={() => setActiveTab("assigned")}
-                    className={`flex-1 md:flex-none py-2 px-4 md:py-3 md:px-1 text-sm font-medium transition-all rounded-lg md:rounded-none md:border-b-2 ${activeTab === "assigned"
-                        ? "bg-[#ae2b2b] text-white md:bg-transparent md:border-[#ae2b2b] md:text-[#ae2b2b]"
-                        : "bg-white text-gray-500 border border-gray-100 md:bg-transparent md:border-transparent hover:text-gray-700"
-                        }`}
-                >
-                    Assigned Tasks
-                </button>
-                <button
-                    onClick={() => setActiveTab("opportunities")}
-                    className={`flex-1 md:flex-none py-2 px-4 md:py-3 md:px-1 text-sm font-medium transition-all rounded-lg md:rounded-none md:border-b-2 ${activeTab === "opportunities"
-                        ? "bg-[#ae2b2b] text-white md:bg-transparent md:border-[#ae2b2b] md:text-[#ae2b2b]"
-                        : "bg-white text-gray-500 border border-gray-100 md:bg-transparent md:border-transparent hover:text-gray-700"
-                        }`}
-                >
-                    General Opportunities
-                </button>
+                <p className="text-gray-500">Manage your assigned tasks.</p>
             </div>
 
             {loading ? (
                 <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#ae2b2b]"></div></div>
             ) : (
                 <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                    {activeTab === 'assigned' ? (
-                        tasks.length === 0 ? (
+                    {tasks.length === 0 ? (
                             <div className="text-center py-16">
                                 <CheckCircle className="h-12 w-12 text-gray-300 mx-auto mb-3" />
                                 <p className="text-gray-500">No tasks assigned to you yet.</p>
@@ -273,58 +250,7 @@ export default function TasksPage() {
                                     </div>
                                 ))}
                             </div>
-                        )
-                    ) : (
-                        // Opportunities Tab Content
-                        opportunities.length === 0 ? (
-                            <div className="text-center py-16">
-                                <Briefcase className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                                <p className="text-gray-500">No open opportunities at the moment.</p>
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-gray-100">
-                                {opportunities.map(opp => (
-                                    <div key={opp.id} className="p-6 hover:bg-purple-50/50 transition-colors flex flex-col md:flex-row gap-6 md:items-start group">
-                                        <div className="flex-1">
-                                            <div className="flex items-center gap-2 mb-2">
-                                                <span className="text-xs font-bold uppercase tracking-wider text-purple-700 bg-purple-100 px-2 py-0.5 rounded">
-                                                    {opp.project?.title || 'General Opportunity'}
-                                                </span>
-                                                <span className="text-xs text-gray-500">Posted: {new Date(opp.created_at).toLocaleDateString()}</span>
-                                            </div>
-                                            <h3 className="text-lg font-bold text-gray-900 group-hover:text-[#ae2b2b] transition-colors">{opp.title}</h3>
-                                            <p className="text-gray-600 mt-2 text-sm leading-relaxed">{opp.message}</p>
-
-                                            <div className="mt-4 flex flex-wrap gap-4 text-sm text-gray-500">
-                                                {opp.deadline && (
-                                                    <span className="flex items-center gap-1 text-red-600 font-medium bg-red-50 px-2 py-1 rounded">
-                                                        <Clock className="h-3.5 w-3.5" /> Deadline: {new Date(opp.deadline).toLocaleDateString()}
-                                                    </span>
-                                                )}
-                                                {opp.creator && (
-                                                    <div className="flex flex-col gap-1 border-l pl-4 border-gray-200">
-                                                        <span className="font-semibold text-gray-700">Contact: {opp.creator.first_name} {opp.creator.last_name}</span>
-                                                        <a href={`mailto:${opp.creator.email}`} className="text-blue-600 hover:underline">{opp.creator.email}</a>
-                                                        {opp.creator.mobile_number && <span className="text-gray-500">📞 {opp.creator.mobile_number}</span>}
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            onClick={() => opp.alreadyInterested ? handleRevokeTaskInterest(opp.id) : handleOpportunityInterest(opp.id)}
-                                            className={`px-5 py-2.5 text-sm font-bold rounded-lg transition-all shadow-sm whitespace-nowrap ${opp.alreadyInterested
-                                                ? 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100'
-                                                : 'bg-[#ae2b2b] hover:bg-[#8b1e1e] text-white'
-                                                }`}
-                                        >
-                                            {opp.alreadyInterested ? '✕ Revoke Interest' : 'I\'m Interested'}
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )
-                    )}
+                        )}
                 </div>
             )}
         </div>

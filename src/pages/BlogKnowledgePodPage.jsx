@@ -61,7 +61,7 @@ export default function BlogKnowledgePodPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
-              to={isAdminSession ? "/admin/dashboard" : "/dashboard/events"}
+              to={isAdminSession ? "/admin/dashboard" : "/dashboard/assigned-projects"}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 text-xs font-semibold transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
