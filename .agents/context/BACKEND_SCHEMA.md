@@ -34,6 +34,9 @@
 | `kiva_sessions` | 2 | Kiva session scheduling |
 | `questions` | 0 | General questions & doubts about Jainism and Life |
 | `samarpanam_nominations` | 0 | SAMARPANAM event nominations |
+| `blog_knowledge_tickets` | — | Blog & Knowledge Pod content workflow tickets (`BK-NNN`) |
+| `blog_knowledge_feedback` | — | 5-star performance ratings & written feedback per ticket |
+| `articles` | — | Published articles & reflections (with `src/data/articles.json` fallback) |
 
 ---
 
@@ -354,6 +357,8 @@ erDiagram
 | `update_volunteers_updated_at` | `volunteers` | BEFORE | UPDATE | `update_updated_at_column()` |
 | `on_volunteer_password_change` | `volunteers` | AFTER | UPDATE | `sync_volunteer_password_to_auth()` — syncs to Auth |
 | `trigger_update_st_updated_at` | `spiritual_tasks` | BEFORE | UPDATE | `set_updated_at()` |
+| `set_bk_ticket_code` | `blog_knowledge_tickets` | BEFORE | INSERT | `generate_bk_ticket_code()` — auto-assigns `BK-NNN` |
+| `update_bk_tickets_updated_at` | `blog_knowledge_tickets` | BEFORE | UPDATE | `update_updated_at_column()` |
 
 ---
 

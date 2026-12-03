@@ -38,6 +38,8 @@ src/
 ├── lib/
 │   ├── supabase.js               # Supabase client + registerVolunteer + checkEmailExists
 │   ├── ics.js                    # ICS calendar file generation & download
+│   ├── questionUtils.js          # Question thread & WhatsApp wa.me helpers
+│   ├── blogPodUtils.js           # Blog & Knowledge Pod WhatsApp & ticket helpers
 │   └── utils.js                  # Utility (cn helper from shadcn/ui)
 │
 ├── data/
@@ -105,9 +107,11 @@ src/
 │   ├── VolunteerRegistration.jsx # Volunteer registration page wrapper
 │   ├── PrivacyPolicy.jsx         # Privacy policy page
 │   ├── TermsOfService.jsx        # Terms of service page
+│   ├── ArticlesPage.jsx          # Articles & Reflections listing
+│   ├── ArticleDetailPage.jsx     # Individual article reader
+│   ├── BlogKnowledgePodPage.jsx  # Standalone Blog & Knowledge Pod workspace
 │   │
 │   ├── admin/                    # Admin sub-pages (tab content)
-│   │   ├── AdminEvents.jsx           # Events CRUD
 │   │   ├── AdminTasks.jsx            # Tasks management (31KB)
 │   │   ├── AdminTimesheets.jsx       # Timesheets approval (22KB)
 │   │   ├── AdminAppraisals.jsx       # Volunteer appraisals
@@ -116,17 +120,17 @@ src/
 │   │   ├── AdminIdeas.jsx            # Ideas review & approval
 │   │   ├── AdminSTC.jsx              # Spiritual Task management (50KB)
 │   │   ├── AdminKalyanMitras.jsx     # Kalyan Mitra assignments
-│   │   ├── AdminOpportunities.jsx    # Volunteer opportunities (23KB)
+│   │   ├── AdminSamarpanam.jsx       # Samarpanam nominations
 │   │   ├── AdminRevaSessions.jsx     # Reva session management
 │   │   └── AdminKivaSessions.jsx     # Kiva session management
 │   │
 │   └── dashboard/                # Volunteer dashboard pages (protected routes)
 │       ├── VolunteerDashboard.jsx    # Dashboard home (37KB)
-│       ├── EventsPage.jsx           # Events listing for volunteers
 │       ├── TasksPage.jsx            # My tasks view
 │       ├── TimesheetPage.jsx        # Timesheet submission
 │       ├── ProfilePage.jsx          # Profile editing (52KB)
 │       ├── AssignedProjectsPage.jsx  # Pod / project assignments (20KB)
+│       ├── BlogKnowledgeHub.jsx      # Blog & Knowledge Pod ticket & review hub
 │       ├── VolunteerIdeas.jsx        # Idea submission
 │       ├── VolunteerSTC.jsx          # Spiritual task completion
 │       ├── PoliciesPage.jsx          # Org policies viewer (22KB)
@@ -162,6 +166,8 @@ src/
 | `/library-registration` | `LibraryRegistrationPage` | Library registration |
 | `/ask-question` | `AskQuestionPage` | General questions about Jainism & Life |
 | `/samarpanam` | `SamarpanamPage` | SAMARPANAM event nomination form |
+| `/articles` & `/articles/:slug` | `ArticlesPage` / `ArticleDetailPage` | Published articles & reflections |
+| `/blog-knowledge` | `BlogKnowledgePodPage` | Standalone Blog & Knowledge Pod workspace (PM, Sub-Heads, Preparers, Reviewers) |
 
 ### Admin Routes (standalone layout)
 | Route | Component | Purpose |
@@ -175,9 +181,9 @@ src/
 ### Dashboard Routes (protected — `DashboardLayout`)
 | Route | Component | Access |
 |---|---|---|
-| `/dashboard` | → redirects to `/dashboard/events` | All volunteers |
-| `/dashboard/events` | `EventsPage` | All volunteers |
+| `/dashboard` | → redirects to `/dashboard/assigned-projects` | All volunteers |
 | `/dashboard/tasks` | `TasksPage` | All volunteers |
+| `/dashboard/blog-knowledge` | → redirects to `/blog-knowledge` | `PRJ-004` PM, Sub-Heads, or assignees |
 | `/dashboard/timesheet` | `TimesheetPage` | All volunteers |
 | `/dashboard/profile` | `ProfilePage` | All volunteers |
 | `/dashboard/share-idea` | `VolunteerIdeas` | All volunteers |
