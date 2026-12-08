@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { isAuthorizedAdmin } from '../components/auth/RouteGuards';
-import { validateUploadFile, getSafeErrorMessage } from '../lib/security';
+import { isAuthorizedAdmin, validateUploadFile, getSafeErrorMessage } from '../lib/security';
 import * as XLSX from 'xlsx';
 import {
     BookOpen,
@@ -34,7 +33,6 @@ export default function LibraryPage() {
     const [pathshalas, setPathshalas] = useState([]);
     const [books, setBooks] = useState([]);
     const [assignments, setAssignments] = useState([]);
-    const [loading, setLoading] = useState(true);
 
     // Form States
     const [newBook, setNewBook] = useState({
@@ -98,7 +96,6 @@ export default function LibraryPage() {
     };
 
     const loadAllData = async () => {
-        setLoading(true);
         try {
             // 1. Fetch Pathshalas
             const { data: pData, error: pErr } = await supabase
@@ -136,8 +133,6 @@ export default function LibraryPage() {
 
         } catch (err) {
             console.error("Error loading library data:", getSafeErrorMessage(err));
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -357,7 +352,7 @@ export default function LibraryPage() {
     };
 
     // --- Print Functions ---
-    const handlePrint = (sectionId, title) => {
+    const handlePrint = (sectionId) => {
         const style = document.createElement('style');
         style.type = 'text/css';
         style.id = 'temporary-print-style';

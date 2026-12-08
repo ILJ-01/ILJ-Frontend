@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useNavigate } from "react-router";
 import projects from "@/data/projects-full.json";
@@ -151,7 +151,7 @@ export default function Project() {
           dbQuery = dbQuery.ilike("title", title);
         }
 
-        const { data, error } = await dbQuery.maybeSingle();
+        const { data } = await dbQuery.maybeSingle();
 
         if (data) {
           const projectId = data.id;

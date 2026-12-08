@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useNavigate } from 'react-router-dom';
 import { 
     Users, Search, CheckCircle, Mail, Phone, MapPin, 
     MessageSquare, ClipboardList, UserCheck, AlertCircle,
@@ -9,7 +8,6 @@ import {
     Lightbulb, Calendar, Download
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { motion } from 'framer-motion';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -26,7 +24,6 @@ const TABS = [
 
 const PodManagementHub = () => {
     const { user } = useAuth();
-    const navigate = useNavigate();
     const [projects, setProjects] = useState([]);
     const [selectedProjectId, setSelectedProjectId] = useState('');
     const [activeTab, setActiveTab] = useState('overview');
@@ -75,7 +72,6 @@ const PodManagementHub = () => {
     const [eventRegistrations, setEventRegistrations] = useState([]);
     const [kivaRegistrations, setKivaRegistrations] = useState([]);
     const [kivaSessions, setKivaSessions] = useState([]);
-    const [selectedReg, setSelectedReg] = useState(null);
     const [revaSearchQuery, setRevaSearchQuery] = useState('');
     const [kivaFilterEvent, setKivaFilterEvent] = useState('all');
     const [kivaFilterDate, setKivaFilterDate] = useState('all');
@@ -145,7 +141,6 @@ const PodManagementHub = () => {
         setHistoryTimesheets([]);
         setPendingIdeas([]);
         setHistoryIdeas([]);
-        setPostedOpportunities([]);
         setEventRegistrations([]);
         setKivaRegistrations([]);
         setKivaSessions([]);
@@ -1983,13 +1978,6 @@ const PodManagementHub = () => {
                                                 <td className="px-6 py-4 text-right space-x-2">
                                                     <button
                                                         type="button"
-                                                        onClick={() => setSelectedReg(reg)}
-                                                        className="px-3 py-1.5 text-[10px] font-bold text-[#ae2b2b] bg-red-50 hover:bg-[#ae2b2b]/10 rounded border border-[#ae2b2b]/20 transition-all cursor-pointer"
-                                                    >
-                                                        Details
-                                                    </button>
-                                                    <button
-                                                        type="button"
                                                         onClick={() => handleDeleteRevaRegistration(reg.id)}
                                                         className="p-1.5 text-gray-450 hover:text-red-600 hover:bg-red-50 rounded transition-all inline-block align-middle cursor-pointer"
                                                     >
@@ -2217,13 +2205,6 @@ const PodManagementHub = () => {
                                                         )}
                                                     </td>
                                                     <td className="px-6 py-4 text-right">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setSelectedReg(reg)}
-                                                            className="px-2.5 py-1.5 text-[10px] font-bold text-[#ae2b2b] bg-red-50 hover:bg-[#ae2b2b]/10 rounded border border-[#ae2b2b]/20 transition-all mr-2 cursor-pointer inline-block"
-                                                        >
-                                                            Details
-                                                        </button>
                                                         <button
                                                             type="button"
                                                             onClick={() => handleDeleteKivaRegistration(reg.id)}

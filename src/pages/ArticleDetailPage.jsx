@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import { sanitizeExternalUrl } from "@/lib/security";
 import fallbackArticles from "@/data/articles.json";
@@ -20,7 +20,6 @@ import {
 
 export default function ArticleDetailPage() {
   const { slug } = useParams();
-  const navigate = useNavigate();
 
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,7 +80,7 @@ export default function ArticleDetailPage() {
           text: article?.subtitle,
           url: shareUrl,
         });
-      } catch (err) {
+      } catch {
         // Fallback to clipboard
         copyToClipboard(shareUrl);
       }

@@ -8,7 +8,7 @@ import {
 import AdminRevaSessions from './admin/AdminRevaSessions';
 import AdminKivaSessions from './admin/AdminKivaSessions';
 import { useAuth } from '../context/AuthContext';
-import { validateUploadFile } from '@/lib/security';
+import { validateUploadFile, verifyAdminAccess } from '@/lib/security';
 
 const IMAGE_UPLOAD_RULES = {
     allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
@@ -70,7 +70,8 @@ const AdminEditProject = () => {
             if (!session) {
                 navigate('/admin');
             } else {
-                setIsAdminSession(session.user?.email === 'admin@ilovejinshasan.org');
+                const isAdmin = await verifyAdminAccess(supabase, session, null);
+                setIsAdminSession(isAdmin);
             }
             setSessionChecked(true);
         };

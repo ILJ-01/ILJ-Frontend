@@ -8,7 +8,7 @@ import {
     FileText, Mic, Palette, Camera, Calendar, Megaphone, School, Code, Shield, LayoutGrid, CheckSquare, Loader2,
     FileSpreadsheet
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import * as XLSX from 'xlsx';
 import { downloadICS } from "@/lib/ics";
 
@@ -194,7 +194,9 @@ export default function TeamLeaderHub() {
                 .eq('team_leader_id', user.id)
                 .order('meeting_date', { ascending: false });
             if (!error) setMeetings(data || []);
-        } catch(e) {}
+        } catch (err) {
+            console.error("Error fetching meetings:", err);
+        }
     };
 
     useEffect(() => {
@@ -212,7 +214,7 @@ export default function TeamLeaderHub() {
             alert("Minutes saved successfully!");
             setEditingMinutesFor(null);
             fetchMeetings();
-        } catch(e) {
+        } catch {
             alert("Failed to save minutes");
         } finally {
             setSavingMinutes(false);

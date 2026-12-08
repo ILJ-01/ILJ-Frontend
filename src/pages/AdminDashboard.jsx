@@ -2,8 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseUrl } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { isAuthorizedAdmin } from '../components/auth/RouteGuards';
-import { getSafeErrorMessage } from '../lib/security';
+import { getSafeErrorMessage, verifyAdminAccess } from '../lib/security';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -72,7 +71,8 @@ const AdminDashboard = () => {
                 navigate('/admin', { replace: true });
                 return;
             }
-            if (!isAuthorizedAdmin(session, user)) {
+            const authorized = await verifyAdminAccess(supabase, session, user);
+            if (!authorized) {
                 navigate(user ? '/dashboard' : '/admin', { replace: true });
                 return;
             }

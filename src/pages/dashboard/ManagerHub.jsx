@@ -7,7 +7,6 @@ import {
     Plus, Check, X, Search, ChevronRight, Trash2, Archive, Star, MessageSquare,
     FileSpreadsheet, RotateCcw, History, Lightbulb
 } from "lucide-react";
-import { motion } from "framer-motion";
 import * as XLSX from 'xlsx';
 
 export default function ManagerHub() {
@@ -17,9 +16,7 @@ export default function ManagerHub() {
     const [pendingTimesheets, setPendingTimesheets] = useState([]);
     const [historyTimesheets, setHistoryTimesheets] = useState([]);
     const [pendingIdeas, setPendingIdeas] = useState([]);
-    const [historyIdeas, setHistoryIdeas] = useState([]);
     const [volunteers, setVolunteers] = useState([]);
-    const [loading, setLoading] = useState(true);
     const [selectedTaskForFeedback, setSelectedTaskForFeedback] = useState(null);
     const [selectedPodFilter, setSelectedPodFilter] = useState("all");
 
@@ -67,7 +64,6 @@ export default function ManagerHub() {
 
         // ALWAYS fetch general manager data (like volunteers list)
         fetchManagerData();
-        setLoading(false);
     }, [user]);
 
     const fetchTeamMembers = async (projId) => {
@@ -208,7 +204,6 @@ export default function ManagerHub() {
     const fetchManagerData = async () => {
         // Allow fetching if user exists, even if managed_projects is empty (in case we need to fetch other things or if projects are loaded differently)
         if (!user) return;
-        setLoading(true);
         try {
             const projectIds = (user.managed_projects || []).map(p => p.id);
 
@@ -223,14 +218,8 @@ export default function ManagerHub() {
 
             if (ideasError) throw ideasError;
 
-            const pIdeas = [];
-            const hIdeas = [];
-            (ideasData || []).forEach(idea => {
-                if (idea.status === 'pending') pIdeas.push(idea);
-                else hIdeas.push(idea);
-            });
+            const pIdeas = (ideasData || []).filter(idea => idea.status === 'pending');
             setPendingIdeas(pIdeas);
-            setHistoryIdeas(hIdeas);
 
             const { data: timesheets, error: tsError } = await supabase
                 .from('timesheets')
@@ -266,8 +255,6 @@ export default function ManagerHub() {
 
         } catch (error) {
             console.error("Manager Data Error:", error);
-        } finally {
-            setLoading(false);
         }
     };
 
@@ -300,7 +287,6 @@ export default function ManagerHub() {
             const item = pendingIdeas.find(i => i.id === id);
             if (item) {
                 setPendingIdeas(prev => prev.filter(i => i.id !== id));
-                setHistoryIdeas(prev => [{ ...item, status }, ...prev]);
             }
             alert("Idea status updated!");
         } catch (error) {

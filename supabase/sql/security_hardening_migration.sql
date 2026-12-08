@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Target Project : pdcgcqsgzupoyzklvoju (Postgres 17.6 / Supabase)
 -- Purpose        : Remediate critical & high-severity DB security findings:
---   1. Add public.is_admin() authorization checks to privileged SECURITY DEFINER RPCs:
+--   1. Add public.is_super_admin() authorization checks to privileged SECURITY DEFINER RPCs:
 --        - suspend_volunteer(uuid)
 --        - reactivate_volunteer(uuid)
 --        - terminate_volunteer(uuid)
@@ -99,6 +99,46 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    IF auth.role() = 'service_role' THEN
+        RETURN true;
+    END IF;
+
+    IF auth.uid() IS NULL THEN
+        RETURN false;
+    END IF;
+
+    IF lower(COALESCE(auth.jwt() ->> 'email', '')) = 'admin@ilovejinshasan.org' THEN
+        RETURN true;
+    END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM public.app_roles
+        WHERE user_id = auth.uid()
+          AND role = 'admin'
+    ) THEN
+        RETURN true;
+    END IF;
+
+    RETURN EXISTS (
+        SELECT 1
+        FROM public.volunteers v
+        WHERE v.id = auth.uid()
+          AND (
+              v.is_it_admin = true
+              OR upper(trim(COALESCE(v.ilj_id, ''))) IN ('ILJ-001', 'ILJ-002', 'ILJ-007')
+          )
+    );
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS boolean
 LANGUAGE plpgsql
@@ -162,7 +202,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 BEGIN
-    IF NOT public.is_admin() THEN
+    IF NOT public.is_super_admin() THEN
         RETURN json_build_object('success', false, 'error', 'Unauthorized');
     END IF;
 
@@ -192,7 +232,7 @@ SECURITY DEFINER
 SET search_path = public, auth
 AS $$
 BEGIN
-    IF NOT public.is_admin() THEN
+    IF NOT public.is_super_admin() THEN
         RETURN json_build_object('success', false, 'error', 'Unauthorized');
     END IF;
 
@@ -224,7 +264,7 @@ AS $$
 DECLARE
     v_volunteer public.volunteers%ROWTYPE;
 BEGIN
-    IF NOT public.is_admin() THEN
+    IF NOT public.is_super_admin() THEN
         RETURN json_build_object('success', false, 'error', 'Unauthorized');
     END IF;
 
@@ -273,7 +313,7 @@ DECLARE
     v_conv jsonb;
     v_status text;
 BEGIN
-    IF NOT public.is_admin() THEN
+    IF NOT public.is_super_admin() THEN
         RETURN jsonb_build_object('success', false, 'error', 'Unauthorized');
     END IF;
 
@@ -322,7 +362,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
-    IF NOT public.is_admin() THEN
+    IF NOT public.is_super_admin() THEN
         RETURN jsonb_build_object('success', false, 'error', 'Unauthorized');
     END IF;
 
@@ -465,12 +505,12 @@ DROP POLICY IF EXISTS "Volunteers update own data" ON public.volunteers;
 DROP POLICY IF EXISTS "Volunteers update self" ON public.volunteers;
 DROP POLICY IF EXISTS "Privileged Edit All Volunteers" ON public.volunteers;
 
--- Volunteer can read own row; admins/staff can read volunteer rows
+-- Volunteer can read own row; super admins can read all volunteer rows
 CREATE POLICY "Volunteers view own or admin reads"
     ON public.volunteers
     FOR SELECT
     TO authenticated
-    USING (auth.uid() = id OR public.is_admin());
+    USING (auth.uid() = id OR public.is_super_admin());
 
 -- Single clean self-update policy (privileged columns protected by trigger below)
 CREATE POLICY "Volunteers update own profile"
@@ -480,13 +520,13 @@ CREATE POLICY "Volunteers update own profile"
     USING (auth.uid() = id)
     WITH CHECK (auth.uid() = id);
 
--- Privileged managers/admins update policy
+-- Super-admin update policy
 CREATE POLICY "Privileged Edit All Volunteers"
     ON public.volunteers
     FOR UPDATE
     TO authenticated
-    USING (public.get_user_privilege_level() = ANY (ARRAY['admin'::text, 'manager'::text, 'team_leader'::text]))
-    WITH CHECK (public.get_user_privilege_level() = ANY (ARRAY['admin'::text, 'manager'::text, 'team_leader'::text]));
+    USING (public.is_super_admin())
+    WITH CHECK (public.is_super_admin());
 
 -- 4B. BEFORE UPDATE trigger blocking self-escalation on privileged columns
 CREATE OR REPLACE FUNCTION public.guard_volunteer_privileged_columns()
@@ -497,8 +537,8 @@ SET search_path = public
 AS $$
 BEGIN
     -- Allow server-side SECURITY DEFINER RPCs (running as postgres/supabase_admin),
-    -- service_role, and verified admins.
-    IF current_user NOT IN ('anon', 'authenticated') OR public.is_admin() THEN
+    -- service_role, and verified super admins.
+    IF current_user NOT IN ('anon', 'authenticated') OR public.is_super_admin() THEN
         RETURN NEW;
     END IF;
 
@@ -544,15 +584,15 @@ DROP POLICY IF EXISTS "Allow admin delete questions" ON public.questions;
 
 CREATE POLICY "Admins select questions"
     ON public.questions FOR SELECT TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 CREATE POLICY "Admins update questions"
     ON public.questions FOR UPDATE TO authenticated
-    USING (public.is_admin()) WITH CHECK (public.is_admin());
+    USING (public.is_super_admin()) WITH CHECK (public.is_super_admin());
 
 CREATE POLICY "Admins delete questions"
     ON public.questions FOR DELETE TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 DROP POLICY IF EXISTS "Allow public/admin select reflect questions" ON public.reflect_questions;
 DROP POLICY IF EXISTS "Allow admin update reflect questions" ON public.reflect_questions;
@@ -560,15 +600,15 @@ DROP POLICY IF EXISTS "Allow admin delete reflect questions" ON public.reflect_q
 
 CREATE POLICY "Admins select reflect questions"
     ON public.reflect_questions FOR SELECT TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 CREATE POLICY "Admins update reflect questions"
     ON public.reflect_questions FOR UPDATE TO authenticated
-    USING (public.is_admin()) WITH CHECK (public.is_admin());
+    USING (public.is_super_admin()) WITH CHECK (public.is_super_admin());
 
 CREATE POLICY "Admins delete reflect questions"
     ON public.reflect_questions FOR DELETE TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 -- 5.2 samarpanam_nominations (keep public INSERT; restrict SELECT/UPDATE/DELETE to admins)
 DROP POLICY IF EXISTS "Allow select samarpanam nominations" ON public.samarpanam_nominations;
@@ -577,15 +617,15 @@ DROP POLICY IF EXISTS "Allow delete samarpanam nominations" ON public.samarpanam
 
 CREATE POLICY "Admins select samarpanam nominations"
     ON public.samarpanam_nominations FOR SELECT TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 CREATE POLICY "Admins update samarpanam nominations"
     ON public.samarpanam_nominations FOR UPDATE TO authenticated
-    USING (public.is_admin()) WITH CHECK (public.is_admin());
+    USING (public.is_super_admin()) WITH CHECK (public.is_super_admin());
 
 CREATE POLICY "Admins delete samarpanam nominations"
     ON public.samarpanam_nominations FOR DELETE TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 -- 5.3 event_registrations (keep public INSERT; restrict SELECT/DELETE to admins)
 DROP POLICY IF EXISTS "Enable select for everyone" ON public.event_registrations;
@@ -593,18 +633,18 @@ DROP POLICY IF EXISTS "Enable delete for everyone" ON public.event_registrations
 
 CREATE POLICY "Admins select event registrations"
     ON public.event_registrations FOR SELECT TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 CREATE POLICY "Admins delete event registrations"
     ON public.event_registrations FOR DELETE TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 -- 5.4 project_inquiries (keep public INSERT; restrict SELECT to admins)
 DROP POLICY IF EXISTS "Allow public select inquiries" ON public.project_inquiries;
 
 CREATE POLICY "Admins select project inquiries"
     ON public.project_inquiries FOR SELECT TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 -- 5.5 ideas (submitter + admins + Chair Person / Vice Chair Person)
 DROP POLICY IF EXISTS "Allow all operations on ideas" ON public.ideas;
@@ -790,7 +830,7 @@ CREATE POLICY "Pod members and admins update BK feedback"
 DROP POLICY IF EXISTS "Admins can view birthday logs" ON public.birthday_email_logs;
 CREATE POLICY "Admins view birthday logs"
     ON public.birthday_email_logs FOR SELECT TO authenticated
-    USING (public.is_admin());
+    USING (public.is_super_admin());
 
 DROP POLICY IF EXISTS "Managers can view interests for their announcements" ON public.announcement_interests;
 CREATE POLICY "Admins view announcement interests"
@@ -816,6 +856,7 @@ DROP POLICY IF EXISTS "Authenticated Upload" ON storage.objects;
 DROP POLICY IF EXISTS "Event Banners Insert" ON storage.objects;
 DROP POLICY IF EXISTS "Event Banners Public Insert" ON storage.objects;
 DROP POLICY IF EXISTS "Event Banners Public Update" ON storage.objects;
+DROP POLICY IF EXISTS "Give users access to own folder 1ljdf_0" ON storage.objects;
 DROP POLICY IF EXISTS "Give users access to own folder 1ljdf_1" ON storage.objects;
 DROP POLICY IF EXISTS "Give users access to own folder 1ljdf_2" ON storage.objects;
 DROP POLICY IF EXISTS "Give users access to own folder 1ljdf_3" ON storage.objects;
@@ -838,24 +879,55 @@ CREATE POLICY "Admins manage event banners update"
     USING (bucket_id = 'event-banners' AND public.is_admin())
     WITH CHECK (bucket_id = 'event-banners' AND public.is_admin());
 
+-- project-gallery: public read excluding event-payments/%; super-admin read/update/delete on event-payments/%;
+-- admin uploads & non-payment management; public registration INSERT restricted to event-payments/%.
+CREATE POLICY "Public view project gallery non-payment objects"
+    ON storage.objects FOR SELECT
+    USING (bucket_id = 'project-gallery' AND name NOT LIKE 'event-payments/%');
+
+CREATE POLICY "Super admins view project gallery event payments"
+    ON storage.objects FOR SELECT TO authenticated
+    USING (bucket_id = 'project-gallery' AND name LIKE 'event-payments/%' AND public.is_super_admin());
+
 CREATE POLICY "Admins manage project gallery insert"
     ON storage.objects FOR INSERT TO authenticated
     WITH CHECK (bucket_id = 'project-gallery' AND public.is_admin());
 
+CREATE POLICY "Registration upload event payments to project gallery"
+    ON storage.objects FOR INSERT TO anon, authenticated
+    WITH CHECK (bucket_id = 'project-gallery' AND name LIKE 'event-payments/%');
+
 CREATE POLICY "Admins manage project gallery update"
     ON storage.objects FOR UPDATE TO authenticated
-    USING (bucket_id = 'project-gallery' AND public.is_admin())
-    WITH CHECK (bucket_id = 'project-gallery' AND public.is_admin());
+    USING (bucket_id = 'project-gallery' AND name NOT LIKE 'event-payments/%' AND public.is_admin())
+    WITH CHECK (bucket_id = 'project-gallery' AND name NOT LIKE 'event-payments/%' AND public.is_admin());
+
+CREATE POLICY "Super admins update project gallery event payments"
+    ON storage.objects FOR UPDATE TO authenticated
+    USING (bucket_id = 'project-gallery' AND name LIKE 'event-payments/%' AND public.is_super_admin())
+    WITH CHECK (bucket_id = 'project-gallery' AND name LIKE 'event-payments/%' AND public.is_super_admin());
 
 CREATE POLICY "Admins manage project gallery delete"
     ON storage.objects FOR DELETE TO authenticated
-    USING (bucket_id = 'project-gallery' AND public.is_admin());
+    USING (bucket_id = 'project-gallery' AND name NOT LIKE 'event-payments/%' AND public.is_admin());
 
--- Private event-payments bucket: admins read; public registration form may upload only
--- (Consider routing uploads through a rate-limited Edge Function for stricter control.)
+CREATE POLICY "Super admins delete project gallery event payments"
+    ON storage.objects FOR DELETE TO authenticated
+    USING (bucket_id = 'project-gallery' AND name LIKE 'event-payments/%' AND public.is_super_admin());
+
+-- Private event-payments bucket: super admins read/update/delete; public registration form may upload only
 CREATE POLICY "Admins view event payment screenshots"
     ON storage.objects FOR SELECT TO authenticated
-    USING (bucket_id = 'event-payments' AND public.is_admin());
+    USING (bucket_id = 'event-payments' AND public.is_super_admin());
+
+CREATE POLICY "Super admins update event payment screenshots"
+    ON storage.objects FOR UPDATE TO authenticated
+    USING (bucket_id = 'event-payments' AND public.is_super_admin())
+    WITH CHECK (bucket_id = 'event-payments' AND public.is_super_admin());
+
+CREATE POLICY "Super admins delete event payment screenshots"
+    ON storage.objects FOR DELETE TO authenticated
+    USING (bucket_id = 'event-payments' AND public.is_super_admin());
 
 CREATE POLICY "Registration upload event payment screenshots"
     ON storage.objects FOR INSERT TO anon, authenticated

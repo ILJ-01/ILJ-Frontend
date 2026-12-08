@@ -1,6 +1,6 @@
 # Frontend ↔ Backend Data Flow Mapping
 
-This document maps every frontend page/component to the exact Supabase tables, queries, and RPC calls it uses.
+This document maps active frontend pages and components to the Supabase tables, storage buckets, RPCs, and Edge Functions they use.
 
 ---
 
@@ -9,19 +9,23 @@ This document maps every frontend page/component to the exact Supabase tables, q
 ### `LoginModal.jsx` (component)
 | Operation | Backend | Details |
 |---|---|---|
-| Login | RPC `login_volunteer` | Params: `p_ilj_id`, `p_password` |
-| Auth Session | `supabase.auth.signInWithPassword()` | Creates JWT for RLS |
-| Auth Sync | RPC `force_sync_auth_password` | Fallback if Auth sign-in fails |
-| Password Reset | RPC `reset_volunteer_password` | Params: `p_ilj_id`, `p_email`, `p_new_password` |
+| Login | `AuthContext.login()` | Calls `login_volunteer` RPC → `auth.signInWithPassword()` |
+| Password Reset | `AuthContext.updatePassword()` | Calls `reset_volunteer_password` RPC (`p_ilj_id`, `p_email`, `p_new_password`) |
 
 ### `AuthContext.jsx` (context)
 | Operation | Backend | Details |
 |---|---|---|
-| Login | RPC `login_volunteer` → `auth.signInWithPassword` | Dual-layer |
-| Refresh User | SELECT `volunteers` WHERE `id` | Re-fetches profile |
-| Fetch Projects | SELECT `projects` WHERE `manager_id` | Checks manager status |
-| Kalyan Mitra Check | SELECT COUNT `volunteers` WHERE `kalyan_mitra` ILIKE name | Determines KM role |
-| Logout | `supabase.auth.signOut()` | Clears JWT |
+| Session Startup | `supabase.auth.getSession()` | Verifies active JWT session and email match before trusting `localStorage('ilj_user')` |
+| Login | RPC `login_volunteer` → `auth.signInWithPassword` | Falls back to `force_sync_auth_password` RPC + retry |
+| Refresh User | SELECT `volunteers` WHERE `id` | Re-fetches profile; checks `activity_status !== 'Suspended'` |
+| Fetch Managed Projects | SELECT `projects` WHERE `manager_id` or `sub_head_ids` | Token validated via `sanitizePostgrestToken()` |
+| Kalyan Mitra Check | SELECT COUNT `volunteers` WHERE `kalyan_mitra` ILIKE name | Determines `isKalyanMitra` role |
+| Logout | `supabase.auth.signOut()` | Clears JWT and `localStorage('ilj_user')` |
+
+### `AdminLogin.jsx` (page)
+| Operation | Backend | Details |
+|---|---|---|
+| Admin Sign-In | `supabase.auth.signInWithPassword()` | Checks `isAuthorizedAdmin()` or `volunteers` (`is_it_admin` / CP/VCP); signs out immediately if unauthorized |
 
 ---
 
@@ -30,86 +34,97 @@ This document maps every frontend page/component to the exact Supabase tables, q
 ### `Home.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| — | — | Static content, no DB queries |
+| Instagram Reels | SELECT `instagram_reels` (via `Instagram.jsx`) | Falls back to static reel list if unavailable |
 
-### `Project.jsx` (component — 46KB)
+### `Project.jsx` (`src/pages/Project.jsx`)
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Project | SELECT `projects` WHERE `id` or `title` | Single project |
+| Fetch Project | SELECT `projects` WHERE `id` or `title` | Single project (falls back to `projects-full.json` for legacy data) |
 | Fetch Photos | SELECT `project_photos` WHERE `project_id` | Gallery |
-| Fetch Events | SELECT `events` WHERE `project_id` | Project events |
-| Fetch Feedback | SELECT `project_feedback` WHERE `project_id` AND `is_featured` | Featured testimonials |
-| Submit Inquiry | INSERT `project_inquiries` | Contact form |
-| Submit Feedback | INSERT `project_feedback` | Rating form |
+| Fetch Feedback | SELECT `project_feedback` WHERE `project_id` | Featured/public testimonials |
+| Fetch Sub-Heads | SELECT `volunteers` | Displays public sub-head info when enabled |
+| Fetch Sessions | SELECT `reva_sessions` / `kiva_sessions` | Session schedules |
+| Fetch Membership | SELECT `project_volunteers` | Checks volunteer assignment |
+| Join / Inquiry / Feedback | INSERT `project_volunteers`, `project_inquiries`, `project_feedback` | Public & volunteer actions |
 
-### `EventRegistrationPage.jsx` (62KB)
+### `EventRegistrationPage.jsx`, `ReflectRegistrationPage.jsx`, `VeerVanshajRegistrationPage.jsx`, `ReconnectRegistrationPage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Project | SELECT `projects` WHERE `id` | Get event details |
-| Submit Registration | INSERT `event_registrations` | Full registration form |
-| Upload Screenshot | Supabase Storage upload | Payment proof |
-| Upload Photo | Supabase Storage upload | Participant photo |
+| Fetch Project | SELECT `projects` WHERE `id` | Event details (`EventRegistrationPage`) |
+| Upload Screenshot / Photo | Storage `project-gallery` | Validated via `validateUploadFile()` (JPEG/PNG/WEBP, ≤ 6 MB) |
+| Submit Registration | INSERT `event_registrations` | Public event registration |
 | Send Email | Edge Function `send-event-registration-email` | Confirmation email |
 
-### `VolunteerForm.jsx` (component — 71KB)
+### `VolunteerForm.jsx` (component)
 | Operation | Backend | Details |
 |---|---|---|
-| Check Email | SELECT `volunteers` WHERE `email` | Duplicate check |
-| Register | RPC `register_volunteer_secure` | Creates volunteer + Auth user |
+| Check Email | SELECT `volunteers` WHERE `email` | Duplicate check (`checkEmailExists`) |
+| Register | RPC `register_volunteer_secure` | Creates volunteer (`generateSecurePassword(12)`) + Auth user |
 | Send Email | Edge Function `send-welcome-email` | Welcome email with ILJ ID |
 
-### `LibraryPage.jsx` (63KB)
+### `LibraryPage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Books | SELECT `library_books` | Full catalog |
-| Fetch Pathshalas | SELECT `pathshalas` | Pathshala list |
-| Fetch Assignments | SELECT `pathshala_assignments` | Book assignments |
-| CRUD Books | INSERT/UPDATE/DELETE `library_books` | Admin operations |
-| CRUD Pathshalas | INSERT/UPDATE/DELETE `pathshalas` | Admin operations |
-| CRUD Assignments | INSERT/UPDATE/DELETE `pathshala_assignments` | Admin operations |
+| Fetch Catalog (Public) | SELECT `library_books`, `pathshalas`, `pathshala_assignments` | Public read-only catalog, search, print, and Excel export |
+| CRUD Books / Assignments | INSERT / UPDATE / DELETE `library_books`, `pathshala_assignments` | **Auth-gated**: requires live Supabase session + volunteer/admin access (`ensureLibraryWriteAccess()`) |
+| Excel Import | UPSERT `library_books` | **Auth-gated** + `.xlsx`/`.xls` validation (≤ 6 MB) via `validateUploadFile()` |
+
+### `LibraryRegistrationPage.jsx`
+| Operation | Backend | Details |
+|---|---|---|
+| Register Pathshala | INSERT `pathshalas` | Public Pathshala registration |
 
 ### `InterestsPage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Announcements | SELECT `announcements` WHERE type = 'opportunity' | Available opportunities |
-| Register Interest | RPC `register_announcement_interest` | Sign up |
+| — | — | **Static public page** displaying core areas of interest and specialized roles; performs no Supabase queries |
 
 ### `KivaRegForm.jsx` (component)
 | Operation | Backend | Details |
 |---|---|---|
 | Submit Registration | INSERT `kiva_registrations` | Kiva session signup |
 
+### `AskQuestionPage.jsx`
+| Operation | Backend | Details |
+|---|---|---|
+| Submit Question | INSERT `questions` | Generates ticket + `access_token` |
+| Fetch Thread | SELECT `questions` | Validates `token` via `sanitizePostgrestToken()` before `.or(...)` |
+| Follow-Up | RPC `add_question_followup` | Appends user follow-up message |
+
+### `ReflectAskQuestionPage.jsx`
+| Operation | Backend | Details |
+|---|---|---|
+| Fetch Projects | SELECT `projects` | Context lookup |
+| Submit / View Questions | INSERT / SELECT `reflect_questions` | Reflect Q&A submission |
+
+### `SamarpanamPage.jsx`
+| Operation | Backend | Details |
+|---|---|---|
+| Submit Nomination | INSERT `samarpanam_nominations` | Public SAMARPANAM nomination form |
+
+### `ArticlesPage.jsx` & `ArticleDetailPage.jsx`
+| Operation | Backend | Details |
+|---|---|---|
+| Fetch Articles | SELECT `articles` | Published articles (with `src/data/articles.json` fallback); image URLs sanitized via `sanitizeExternalUrl(..., { allowRelative: true })` |
+
 ---
 
-## 3. Volunteer Dashboard Pages
+## 3. Volunteer Dashboard Pages (`ProtectedRoute` / `RoleRoute`)
 
-### `VolunteerDashboard.jsx` (37KB)
+> Note: `src/pages/dashboard/VolunteerDashboard.jsx` is an unrouted legacy file; `/dashboard` redirects to `/dashboard/assigned-projects`. `EventsPage.jsx` was removed.
+
+### `AssignedProjectsPage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Total Hours | SELECT `timesheets.hours` WHERE `volunteer_id` AND `status = 'approved'` | Sum client-side |
-| Pending Tasks | COUNT `tasks` WHERE `assignee_id` AND `status != 'completed'` | Head-only count |
-| Upcoming Events | SELECT `events` WHERE `date >= now()` LIMIT 3 | Ordered ascending |
-| My Tasks | SELECT `tasks` + JOIN `projects(title)` WHERE `assignee_id` LIMIT 4 | With project name |
-| Announcements | SELECT `announcements` WHERE `type = 'general'` LIMIT 3 | Recent |
-| Opportunities | SELECT `announcements` WHERE `type = 'opportunity'` | Open opportunities |
-| Projects | SELECT `projects` | For idea form |
-| My Ideas | SELECT `ideas` WHERE `submitted_by` | User's ideas |
-| Assigned Projects | SELECT `project_volunteers` + JOIN `projects(*)` WHERE `volunteer_id` | Pod assignments |
-| Submit Idea | INSERT `ideas` | New idea |
-
-### `EventsPage.jsx`
-| Operation | Backend | Details |
-|---|---|---|
-| Fetch Events | SELECT `events` + JOIN `projects(title)` | All events |
-| Check Interest | SELECT `event_interests` WHERE `volunteer_id` | User's interests |
-| Register Interest | RPC `register_event_interest` | Toggle interest |
-| Revoke Interest | RPC `revoke_event_interest` | Toggle interest |
+| Fetch Volunteer & Pods | SELECT `volunteers`, `projects` | Shows assigned pods |
+| Upcoming Events Tab | SELECT `events`, `event_interests` | Event list & volunteer interest |
+| Toggle Interest | RPC `register_event_interest` / `revoke_event_interest` | Register/revoke interest |
 
 ### `TasksPage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Tasks | SELECT `tasks` + JOIN `projects(title)` WHERE `assignee_id` | Volunteer's tasks |
-| Update Status | UPDATE `tasks.status` WHERE `id` | Status change |
+| Fetch Tasks | SELECT `tasks` + JOIN `projects(title)`, `events(title)` WHERE `assignee_id` | Assigned tasks (legacy `opportunities` queries removed) |
+| Update Status | UPDATE `tasks.status` WHERE `id` | Status change (`pending` / `in_progress` / `completed`) |
 
 ### `TimesheetPage.jsx`
 | Operation | Backend | Details |
@@ -118,182 +133,101 @@ This document maps every frontend page/component to the exact Supabase tables, q
 | Fetch Projects | SELECT `projects` | For dropdown |
 | Submit Timesheet | INSERT `timesheets` | New entry |
 
-### `ProfilePage.jsx` (52KB)
+### `ProfilePage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Profile | SELECT `volunteers` WHERE `id` | Current user |
-| Update Profile | UPDATE `volunteers` WHERE `id` | Self-edit |
-| Fetch Timesheets | SELECT `timesheets` WHERE `volunteer_id` AND `status = 'approved'` | Hours for stats |
-| Fetch STC | SELECT `spiritual_task_assignments` + JOIN `spiritual_tasks` WHERE `volunteer_id` | STC progress |
-
-### `AssignedProjectsPage.jsx` (20KB)
-| Operation | Backend | Details |
-|---|---|---|
-| Fetch Assignments | SELECT `project_volunteers` + JOIN `projects(*)` WHERE `volunteer_id` | Pod assignments |
-| Engagement Update | UPDATE `project_volunteers.engagement_status` | Accept/decline |
+| Fetch / Update Profile | SELECT / UPDATE `volunteers` WHERE `id` | Self-edit |
+| Fetch Stats | SELECT `timesheets` (approved), COUNT `spiritual_task_assignments` (completed) | Hours & STC stats |
 
 ### `VolunteerIdeas.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Ideas | SELECT `ideas` WHERE `submitted_by` | User's ideas |
-| Fetch Projects | SELECT `projects` | For dropdown |
-| Submit Idea | INSERT `ideas` | New idea |
+| Fetch / Submit Ideas | SELECT / INSERT `ideas` WHERE `submitted_by` | User's ideas + `projects` dropdown |
 
 ### `VolunteerSTC.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Assignments | SELECT `spiritual_task_assignments` + JOIN `spiritual_tasks(*)` WHERE `volunteer_id` | STC list |
-| Complete Task | UPDATE `spiritual_task_assignments` SET `status='completed'` | Mark complete |
+| Fetch / Complete STC | SELECT / UPDATE `spiritual_task_assignments` + JOIN `spiritual_tasks` | Mark tasks complete |
 
 ---
 
-## 4. Role-Based Hub Pages
+## 4. Role-Based Hub Pages (`RoleRoute` + Standalone Workspace)
 
-### `ManagerHub.jsx` (87KB)
+### `ManagerHub.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Managed Projects | SELECT `projects` WHERE `manager_id` | Manager's projects |
-| Fetch All Volunteers | SELECT `volunteers` | For assignment |
-| Fetch Project Volunteers | SELECT `project_volunteers` + JOIN `volunteers(*)` | Pod members |
-| Fetch Tasks | SELECT `tasks` + JOIN `volunteers(first_name, last_name)` | Project tasks |
-| Fetch Timesheets | SELECT `timesheets` + JOIN `volunteers(*)` + `projects(title)` | For approval |
-| CRUD Tasks | INSERT/UPDATE/DELETE `tasks` | Task management |
-| Approve Timesheets | UPDATE `timesheets.status` | Approval workflow |
+| Fetch Pod Data | SELECT `project_volunteers`, `tasks`, `ideas`, `timesheets`, `volunteers` | Scoped to manager's projects (legacy `opportunities` tab/queries removed) |
+| Manage Tasks & Timesheets | INSERT/UPDATE/DELETE `tasks`, UPDATE `timesheets` | Task assignment & hour approval |
 | Send Task Email | Edge Function `send-task-email` | Email notification |
 
-### `TeamLeaderHub.jsx` (64KB)
+### `TeamLeaderHub.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Team Members | SELECT `volunteers` WHERE `team_leader_for` matches | Team listing |
-| Fetch Tasks | SELECT `tasks` WHERE `assignee_id` IN team_members | Team tasks |
-| Fetch Timesheets | SELECT `timesheets` WHERE `volunteer_id` IN team_members | Team timesheets |
-| Schedule Meeting | INSERT `team_meetings` | New meeting |
-| Fetch Meetings | SELECT `team_meetings` WHERE `team_leader_id` | Meeting history |
+| Fetch Team & Work | SELECT `volunteers`, `tasks`, `timesheets` | Team listing, tasks, timesheets |
+| Meetings | SELECT / INSERT / UPDATE `team_meetings` | Meeting links sanitized via `sanitizeExternalUrl()` before rendering `<a>` |
+| Task Email | Edge Function `send-task-email` | Email notification |
 
-### `KalyanMitraHub.jsx` (19KB)
+### `KalyanMitraHub.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Mentees | SELECT `volunteers` WHERE `kalyan_mitra` ILIKE user's name | Assigned mentees |
-| Fetch Mentee Stats | SELECT `timesheets`, `spiritual_task_assignments` per mentee | Progress tracking |
+| Fetch Mentees & Progress | SELECT `volunteers`, `timesheets`, `spiritual_task_assignments` | Mentee tracking |
 
-### `PodManagementHub.jsx` (174KB — largest file)
+### `PodManagementHub.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch All Projects | SELECT `projects` | All pods |
-| Fetch All Volunteers | SELECT `volunteers` | For assignment |
-| Fetch Assignments | SELECT `project_volunteers` + JOIN | All assignments |
-| Assign Volunteer | INSERT `project_volunteers` | New assignment |
-| Remove Volunteer | DELETE `project_volunteers` | Remove from pod |
-| Update Volunteer Fields | UPDATE `volunteers` (assigned_pod, kalyan_mitra, team_leader_for, etc.) | Bulk operations |
-| Notify Assignment | Edge Function `notify-pod-assignment` | Email on assignment |
-| Assign Kalyan Mitra | Edge Function `assign-kalyan-mitra` | KM assignment |
+| Manage Pods & Members | SELECT/UPDATE `projects`, `volunteers`, INSERT/DELETE `project_volunteers` | Pod assignments (legacy `opportunities` modal/tab/queries removed) |
+| Tasks, Ideas, Timesheets | SELECT/INSERT/UPDATE/DELETE `tasks`, `ideas`, `timesheets`, `notifications` | Operational management |
+| Registrations | SELECT/UPDATE `event_registrations`, `kiva_registrations`, `kiva_sessions` | Pod event/session tracking |
+| Notifications | Edge Functions `notify-pod-assignment`, `assign-kalyan-mitra` | Email notifications |
 
-### `IdeasHub.jsx`
+### `BlogKnowledgeHub.jsx` (used in `BlogKnowledgePodPage.jsx` at `/blog-knowledge` and `AdminDashboard.jsx`)
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch All Ideas | SELECT `ideas` + JOIN `volunteers(first_name, last_name)` + `projects(title)` | All ideas |
-| Update Status | UPDATE `ideas` SET `status`, `admin_notes` | Approve/reject |
+| Tickets & Ratings | SELECT/INSERT/UPDATE/DELETE `blog_knowledge_tickets`, SELECT/INSERT `blog_knowledge_feedback` | Workflow management (`doc_link` validated via `sanitizeExternalUrl()`) |
+| Supporting Lookups & Alerts | SELECT `volunteers`, `projects`, INSERT `notifications` | Assignee lookups & in-app notifications |
 
-### `ItAdminHub.jsx` (26KB)
-| Operation | Backend | Details |
+### `IdeasHub.jsx`, `ItAdminHub.jsx`, `OnboardingHub.jsx`, `MasterSheet.jsx`
+| Page | Backend | Details |
 |---|---|---|
-| Fetch Volunteers | SELECT `volunteers` WHERE `onboarding_status` | Verification queue |
-| Update Status | UPDATE `volunteers` SET `onboarding_status`, `is_it_admin` etc. | Admin operations |
-
-### `OnboardingHub.jsx` (27KB)
-| Operation | Backend | Details |
-|---|---|---|
-| Fetch New Volunteers | SELECT `volunteers` WHERE `onboarding_status = 'pending'` | Onboarding queue |
-| Update Onboarding | UPDATE `volunteers` SET `onboarding_status` | Progress tracking |
-
-### `MasterSheet.jsx` (30KB)
-| Operation | Backend | Details |
-|---|---|---|
-| Fetch All Volunteers | SELECT `volunteers` | Full list |
-| Export to Excel | Client-side `xlsx` | Excel download |
-| Export to PDF | Client-side `jsPDF` | PDF download |
+| `IdeasHub.jsx` | SELECT/UPDATE `ideas` | CP/VCP idea approval |
+| `ItAdminHub.jsx` | SELECT/UPDATE `volunteers` | IT Admin verification queue |
+| `OnboardingHub.jsx` | SELECT/UPDATE `volunteers`, `projects`, `project_volunteers`, Edge Function `notify-pod-assignment` | Onboarding queue & pod assignment |
+| `MasterSheet.jsx` | SELECT `volunteers` | Full volunteer sheet + Excel/PDF export |
 
 ---
 
-## 5. Admin Panel Pages
+## 5. Admin Panel Pages (`AdminRoute`)
 
-### `AdminDashboard.jsx` (108KB — tabbed mega-component)
-| Tab | Backend | Details |
+### `AdminDashboard.jsx` (verified via `isAuthorizedAdmin`)
+| Tab / Action | Backend | Details |
 |---|---|---|
-| Volunteers | SELECT `volunteers` | Full CRUD + search/filter |
-| Suspend Account | RPC `suspend_volunteer` | Temporary deactivation; sets activity_status='Suspended' & bans in Auth |
-| Reactivate Account | RPC `reactivate_volunteer` | Restores account login access; sets activity_status='Active' & clears Auth ban |
-| Terminate Account | RPC `terminate_volunteer` | Permanent deletion; cleans up project manager links, cascades records, deletes Auth user |
-| Projects | SELECT `projects` | View/navigate to edit |
+| Volunteers | SELECT / UPDATE `volunteers` | Search, filter, edit, PDF/Excel export |
+| Account Lifecycle | RPC `suspend_volunteer`, `reactivate_volunteer`, `terminate_volunteer` | Suspend, reactivate, permanently delete |
+| Projects | SELECT / UPDATE `projects` | View, archive, navigate to `/admin/add-project` or `/admin/edit-project/:id` |
+| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `BlogKnowledgeHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed) |
 
-Delegates to child components for each admin tab:
+### `AdminAddProject.jsx` & `AdminEditProject.jsx`
+| Page | Backend | Details |
+|---|---|---|
+| `AdminAddProject.jsx` | Storage `project-banners` (`validateUploadFile`), INSERT `projects`, `project_volunteers` | Requires `isAuthorizedAdmin` |
+| `AdminEditProject.jsx` | Storage `project-banners`, `project-gallery` (`validateUploadFile`), CRUD `projects`, `project_volunteers`, `project_photos`, `project_feedback`, `event_registrations`, `kiva_registrations`, `kiva_sessions` | Also embeds `AdminRevaSessions` / `AdminKivaSessions` |
 
-### `AdminEvents.jsx`
-| Operation | Backend |
-|---|---|
-| CRUD Events | INSERT/UPDATE/DELETE `events` |
-| Create Notifications | INSERT `notifications` for all volunteers |
+### `AdminInquiries.jsx` (tab & `/admin/inquiries` via `AdminRoute`)
+| Operation | Backend | Details |
+|---|---|---|
+| Fetch & Delete | SELECT/DELETE `project_inquiries`, `project_feedback`, `reflect_questions`, `questions` | Tabbed inquiry/feedback/Q&A management |
+| Reply / Status | RPC `admin_reply_question`, `toggle_question_status` | Thread replies & status updates |
 
-### `AdminTasks.jsx` (31KB)
-| Operation | Backend |
-|---|---|
-| CRUD Tasks | INSERT/UPDATE/DELETE `tasks` |
-| Fetch Volunteers | SELECT `volunteers` (for assignment dropdown) |
-| Fetch Projects | SELECT `projects` (for project dropdown) |
-| Send Task Email | Edge Function `send-task-email` |
-
-### `AdminTimesheets.jsx` (22KB)
-| Operation | Backend |
-|---|---|
-| Fetch Timesheets | SELECT `timesheets` + JOIN `volunteers(*)` + `projects(title)` |
-| Approve/Reject | UPDATE `timesheets.status` |
-| Create Notification | INSERT `notifications` |
-
-### `AdminSTC.jsx` (50KB)
-| Operation | Backend |
-|---|---|
-| CRUD Spiritual Tasks | INSERT/UPDATE/DELETE `spiritual_tasks` |
-| Assign Tasks | INSERT `spiritual_task_assignments` (bulk for all volunteers) |
-| View Completions | SELECT `spiritual_task_assignments` + JOIN |
-
-### `AdminEventRegistrations.jsx` (31KB)
-| Operation | Backend |
-|---|---|
-| Fetch Registrations | SELECT `event_registrations` + JOIN `projects(title)` |
-| Delete Registration | DELETE `event_registrations` |
-| Export | Client-side Excel/PDF |
-
-### `AdminIdeas.jsx`
-| Operation | Backend |
-|---|---|
-| Fetch Ideas | SELECT `ideas` + JOIN `volunteers` + `projects` |
-| Update Status | UPDATE `ideas` SET `status`, `admin_notes` |
-
-### `AdminKalyanMitras.jsx`
-| Operation | Backend |
-|---|---|
-| Fetch KM Pairs | SELECT `volunteers` WHERE `kalyan_mitra IS NOT NULL` |
-| Assign KM | UPDATE `volunteers.kalyan_mitra` |
-| Notify | Edge Function `assign-kalyan-mitra` |
-
-### `AdminRevaSessions.jsx` / `AdminKivaSessions.jsx`
-| Operation | Backend |
-|---|---|
-| CRUD Sessions | INSERT/UPDATE/DELETE `reva_sessions` / `kiva_sessions` |
-| Fetch Registrations | SELECT `kiva_registrations` (for Kiva) |
-| Update Attendance | UPDATE `kiva_registrations.attendance_status` |
-
-### `AdminOpportunities.jsx` (23KB)
-| Operation | Backend |
-|---|---|
-| CRUD Announcements | INSERT/UPDATE/DELETE `announcements` WHERE `type = 'opportunity'` |
-| Fetch Interests | SELECT `announcement_interests` + JOIN `volunteers` |
-
-### `AdminAppraisals.jsx`
-| Operation | Backend |
-|---|---|
-| Fetch Volunteer Stats | SELECT `timesheets`, `tasks`, `spiritual_task_assignments` per volunteer |
-| Update Rank | UPDATE `volunteers.rank` |
+### Other Admin Sub-Pages
+- `AdminTasks.jsx`: CRUD `tasks` + Edge Function `send-task-email`
+- `AdminTimesheets.jsx`: SELECT/UPDATE `timesheets` + INSERT `notifications`
+- `AdminAppraisals.jsx`: SELECT `volunteers`, `timesheets`, `spiritual_task_assignments`; UPDATE `volunteers.rank`
+- `AdminEventRegistrations.jsx`: SELECT/DELETE `event_registrations`, Storage `project-gallery`
+- `AdminIdeas.jsx`: SELECT/UPDATE `ideas`
+- `AdminSTC.jsx`: CRUD `spiritual_tasks`, `spiritual_task_assignments`
+- `AdminKalyanMitras.jsx`: UPDATE `volunteers.kalyan_mitra` + Edge Function `assign-kalyan-mitra`
+- `AdminRevaSessions.jsx` / `AdminKivaSessions.jsx`: CRUD `reva_sessions` / `kiva_sessions` + INSERT `notifications`
+- `AdminSamarpanam.jsx`: SELECT/UPDATE/DELETE `samarpanam_nominations`
 
 ---
 
@@ -301,10 +235,10 @@ Delegates to child components for each admin tab:
 
 | Edge Function | Called From | Trigger |
 |---|---|---|
-| `send-birthday-email` | Postgres `pg_cron` via `pg_net` | Daily at 08:00 AM IST (`30 2 * * *`) |
-| `send-welcome-email` | `VolunteerForm.jsx` / `supabase.js` | After `register_volunteer_secure` RPC |
-| `send-task-email` | `AdminTasks.jsx` / `ManagerHub.jsx` | After task creation |
+| `send-birthday-email` | Postgres `pg_cron` via `pg_net` / authorized admin call | Daily at 08:00 AM IST (`30 2 * * *`); requires `x-admin-secret` or service-role Bearer |
+| `send-welcome-email` | `VolunteerForm.jsx` | After `register_volunteer_secure` RPC |
+| `send-task-email` | `AdminTasks.jsx`, `ManagerHub.jsx`, `TeamLeaderHub.jsx` | After task creation |
 | `send-event-registration-email` | `EventRegistrationPage.jsx` | After event registration |
-| `assign-kalyan-mitra` | `AdminKalyanMitras.jsx` / `PodManagementHub.jsx` | After KM assignment |
-| `notify-pod-assignment` | `PodManagementHub.jsx` | After pod assignment |
+| `assign-kalyan-mitra` | `AdminDashboard.jsx`, `AdminKalyanMitras.jsx`, `PodManagementHub.jsx` | After KM assignment |
+| `notify-pod-assignment` | `OnboardingHub.jsx`, `PodManagementHub.jsx` | After pod assignment |
 | `system-migration` | Manual / Admin | DB migration utility |

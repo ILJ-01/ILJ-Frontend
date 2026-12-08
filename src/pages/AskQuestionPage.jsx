@@ -33,7 +33,7 @@ import { sanitizePostgrestToken } from "@/lib/security";
 
 export default function AskQuestionPage() {
   const { token: routeToken } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   // Thread token can come from route param (/ask-question/:token) or search params (?thread=... or ?q=... or ?id=...)
@@ -284,7 +284,7 @@ export default function AskQuestionPage() {
           status: "pending",
         }));
         setFollowupText("");
-      } catch (fallbackErr) {
+      } catch {
         alert("Failed to submit follow-up. Please try again.");
       }
     } finally {

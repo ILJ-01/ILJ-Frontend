@@ -1,226 +1,304 @@
-  # Frontend Architecture — File & Directory Map
+# Frontend Architecture — File & Directory Map
 
 ## Root Directory Structure
 
+```text
+ILJ-Frontend/
+├── .env                              # Local env vars (gitignored for future changes; currently tracked)
+├── .env.example                      # Sanitized template for VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY
+├── .gitignore                        # Ignores node_modules, dist, .env/.env.*, pnpm lockfiles, backups/*.sql
+├── .github/
+│   └── workflows/
+│       ├── keep_alive.yml            # Scheduled Supabase keep-alive ping
+│       └── monthly_backup.yml        # Automated daily pg_dump workflow (with encryption/artifact guidance)
+├── backups/
+│   └── backup_2026-12-07.sql         # Retained verified baseline DB snapshot (86 older dumps pruned)
+├── scripts/
+│   ├── generate_10qr.py              # Python QR generator for 10 scriptural source topics
+│   ├── generate_jainific_feedback_qr.py
+│   └── generate_qrs.py               # Legacy 5-QR generator
+├── supabase/
+│   ├── functions/
+│   │   └── send-birthday-email/
+│   │       └── index.ts              # Hardened Deno Edge Function (requires x-admin-secret or service-role)
+│   └── sql/
+│       ├── create_reels_table.sql    # Relocated from src/scripts/
+│       ├── fix_event_interest.sql    # Relocated from src/scripts/
+│       └── security_hardening_migration.sql # Review-ready DB/RLS/storage hardening (pending deployment)
+├── index.html                        # SPA entry point
+├── package.json                      # Dependencies & scripts (npm standard)
+├── package-lock.json                 # Primary npm lockfile
+├── vite.config.js                    # Vite config (React SWC + Tailwind v4 + @ alias)
+├── tailwind.config.js                # Tailwind config (referenced by components.json)
+├── postcss.config.js                 # PostCSS config
+├── components.json                   # shadcn/ui component config
+├── vercel.json                       # Vercel security headers, CSP, and SPA catch-all rewrite
+├── jsconfig.json                     # Path alias: @ → ./src
+├── eslint.config.js                  # ESLint configuration
+├── PRD.md                            # Historical product requirements specification (kept untouched)
+├── README.md                         # Project documentation (setup, stack, security, backups)
+├── public/                           # Static assets (images, favicon, brochures, source QRs)
+└── src/                              # Application source code
 ```
-frontend/
-├── .env                          # Environment variables (Supabase URL + anon key)
-├── .env.example                  # Template for env vars
-├── index.html                    # SPA entry point
-├── package.json                  # Dependencies & scripts
-├── vite.config.js                # Vite config (React SWC + Tailwind v4 + @ alias)
-├── tailwind.config.js            # Tailwind configuration
-├── postcss.config.js             # PostCSS config
-├── components.json               # shadcn/ui component config
-├── vercel.json                   # Vercel SPA rewrite rules
-├── jsconfig.json                 # Path alias: @ → ./src
-├── eslint.config.js              # ESLint configuration
-├── PRD.md                        # Product Requirements Document
-├── public/                       # Static assets (images, favicon)
-├── dist/                         # Production build output
-└── src/                          # Application source code
-```
+
+> **Removed clutter (2026-12-08):** Deleted root one-off scripts/logs (`modify.js`, `eslint_out.json`, `test_auth_simple.cjs`, `test_supabase.js`), duplicate root `I Love Jinshasan Brochure.pdf`, unused Vite starter CSS (`src/index.css`, `src/App.css`, `src/pages/Home.css`), duplicate public/asset images (`public/vite1.svg`, `public/Logo-11.png`, `public/email.jpeg`, `src/assets/heart-logo.png`), and empty `src/scripts/` after relocating SQL files to `supabase/sql/`.
+
+---
 
 ## Source Code Tree (`src/`)
 
-```
+```text
 src/
-├── main.jsx                      # React entry point (renders <App />)
-├── App.jsx                       # Root component — routing + layout
-├── App.css                       # App-level styles
-├── index.css                     # Base CSS imports
+├── main.jsx                          # React entry point (imports ./styles/global.css, renders <App />)
+├── App.jsx                           # Root router with React.lazy + Suspense & AuthProvider
 │
-├── assets/                       # Static images (logos, carousel, project banners)
+├── assets/                           # Static images (logos, project banners)
 │
 ├── context/
-│   └── AuthContext.jsx            # Auth state management (login, logout, refresh, roles)
+│   └── AuthContext.jsx               # Session-verified auth state (login, logout, refreshUser, role flags)
 │
 ├── lib/
-│   ├── supabase.js               # Supabase client + registerVolunteer + checkEmailExists
-│   ├── ics.js                    # ICS calendar file generation & download
-│   ├── questionUtils.js          # Question thread & WhatsApp wa.me helpers
-│   ├── blogPodUtils.js           # Blog & Knowledge Pod WhatsApp & ticket helpers
-│   └── utils.js                  # Utility (cn helper from shadcn/ui)
+│   ├── security.js                   # URL/PostgREST/upload/password/error + admin-check helpers
+│   ├── supabase.js                   # Supabase client + registerVolunteer + checkEmailExists
+│   ├── ics.js                        # ICS calendar file generation & download
+│   ├── questionUtils.js              # Question thread & WhatsApp wa.me helpers
+│   ├── blogPodUtils.js               # Blog & Knowledge Pod WhatsApp & ticket helpers
+│   └── utils.js                      # Utility (cn helper from shadcn/ui)
 │
 ├── data/
-│   ├── projects-full.json        # Static project data (legacy, 5 projects)
-│   └── projects-minimal.json     # Minimal project data
+│   ├── articles.json                 # Static article fallback data
+│   ├── projects-full.json            # Legacy static project data (5 projects)
+│   ├── projects-minimal.json         # Minimal static project data
+│   └── sourceData.js                 # Scriptural source metadata for /sources & /source/:slug
 │
 ├── styles/
-│   └── global.css                # Global CSS variables & base styles
+│   └── global.css                    # Global CSS variables & Tailwind v4 base styles
 │
 ├── components/
-│   ├── Navbar.jsx                # Site navigation (responsive with hamburger menu)
-│   ├── Footer.jsx                # Site footer with links & social
-│   ├── HeroCarousel.jsx          # Home page hero carousel
-│   ├── LoginModal.jsx            # Login/Register/Reset password modal (shadcn Dialog)
-│   ├── CookieConsent.jsx         # GDPR cookie consent banner
-│   ├── ErrorBoundary.jsx         # React error boundary wrapper
-│   ├── LoadingSpinner.jsx        # Loading indicator
-│   ├── Project.jsx               # Individual project detail page (46KB — very large)
-│   ├── Projects.jsx              # Projects listing grid
-│   ├── ProjectsPage.jsx          # Projects page wrapper
-│   ├── VolunteerForm.jsx         # Volunteer registration form (71KB — largest component)
-│   ├── KivaRegForm.jsx           # Kiva session registration form
-│   ├── AboutUs.jsx               # About Us section content
-│   ├── Contact.jsx               # Contact form component
-│   ├── Instagram.jsx             # Instagram feed embed
-│   ├── Form.jsx                  # Generic form wrapper
-│   ├── BlogList.jsx              # Blog listing
-│   ├── BlogDetail.jsx            # Blog detail view
-│   │
+│   ├── auth/
+│   │   └── RouteGuards.jsx           # ProtectedRoute, AdminRoute, RoleRoute
 │   ├── dashboard/
-│   │   └── DashboardLayout.jsx   # Sidebar + header layout for volunteer dashboard
-│   │
-│   └── ui/                       # shadcn/ui primitives (Radix-based)
-│       ├── button.jsx
-│       ├── calendar.jsx
-│       ├── card.jsx
-│       ├── carousel.jsx
-│       ├── checkbox.jsx
-│       ├── dialog.jsx
-│       ├── form.jsx
-│       ├── input.jsx
-│       ├── label.jsx
-│       ├── popover.jsx
-│       ├── radio-group.jsx
-│       ├── select.jsx
-│       ├── separator.jsx
-│       ├── tabs.jsx
-│       └── textarea.jsx
+│   │   └── DashboardLayout.jsx       # Sidebar + header + notifications layout for volunteer dashboard
+│   ├── ui/                           # shadcn/ui primitives (Radix-based)
+│   │   ├── button.jsx
+│   │   ├── calendar.jsx
+│   │   ├── card.jsx
+│   │   ├── carousel.jsx
+│   │   ├── checkbox.jsx
+│   │   ├── dialog.jsx
+│   │   ├── form.jsx
+│   │   ├── input.jsx
+│   │   ├── label.jsx
+│   │   ├── popover.jsx
+│   │   ├── radio-group.jsx
+│   │   ├── select.jsx
+│   │   ├── separator.jsx
+│   │   ├── tabs.jsx
+│   │   └── textarea.jsx
+│   ├── AboutUs.jsx                   # About Us section content
+│   ├── Blog.css                      # Legacy blog styles
+│   ├── BlogDetail.jsx                # Legacy blog detail view (unrouted)
+│   ├── BlogList.jsx                  # Legacy blog listing (unrouted)
+│   ├── Contact.jsx                   # Contact form component
+│   ├── CookieConsent.jsx             # GDPR cookie consent banner
+│   ├── ErrorBoundary.jsx             # React error boundary wrapper
+│   ├── Footer.css                    # Footer styles
+│   ├── Footer.jsx                    # Site footer with links & brochure download
+│   ├── HeroCarousel.css              # Legacy carousel styles
+│   ├── HeroCarousel.jsx              # Legacy hero carousel
+│   ├── Instagram.jsx                 # Instagram feed embed
+│   ├── KivaRegForm.jsx               # Kiva session registration form
+│   ├── LoadingSpinner.jsx            # Shared Suspense/route loading spinner
+│   ├── LoginModal.jsx                # Login/Reset password modal (shadcn Dialog)
+│   ├── Navbar.css                    # Navbar styles
+│   ├── Navbar.jsx                    # Site navigation (responsive with hamburger menu)
+│   ├── ProjectFeedbackSection.jsx    # Project feedback display & submission
+│   ├── Projects.jsx                  # Projects listing grid
+│   ├── ProjectsPage.jsx              # Projects page section
+│   ├── ScrollToTop.jsx               # Resets window scroll on route change
+│   └── VolunteerForm.jsx             # Volunteer registration form
 │
 ├── pages/
-│   ├── Home.jsx                  # Landing page (hero carousel + content)
-│   ├── AboutUs.jsx               # About page
-│   ├── Blogs.jsx                 # Blog listing page
-│   ├── Projects.jsx              # Projects page (placeholder)
-│   ├── Profile.jsx               # Public profile page
-│   ├── AdminLogin.jsx            # Admin login page
-│   ├── AdminDashboard.jsx        # Admin dashboard (108KB — mega component)
-│   ├── AdminAddProject.jsx       # Admin add project page
-│   ├── AdminEditProject.jsx      # Admin edit project page (67KB)
-│   ├── EventRegistrationPage.jsx # Event registration (62KB)
-│   ├── LibraryPage.jsx           # Sanskar Library catalog (63KB)
-│   ├── LibraryRegistrationPage.jsx # Library/Pathshala registration
-│   ├── ReflectRegistrationPage.jsx # Reflect session registration
-│   ├── InterestsPage.jsx         # Volunteering interests page
-│   ├── VolunteerRegistration.jsx # Volunteer registration page wrapper
-│   ├── PrivacyPolicy.jsx         # Privacy policy page
-│   ├── TermsOfService.jsx        # Terms of service page
-│   ├── ArticlesPage.jsx          # Articles & Reflections listing
-│   ├── ArticleDetailPage.jsx     # Individual article reader
-│   ├── BlogKnowledgePodPage.jsx  # Standalone Blog & Knowledge Pod workspace
+│   ├── Home.jsx                      # Eagerly loaded landing page
+│   ├── AboutUs.jsx                   # About page
+│   ├── ArticlesPage.jsx              # Articles & Reflections listing
+│   ├── ArticleDetailPage.jsx         # Individual article reader (sanitized image URLs)
+│   ├── AskQuestionPage.jsx           # General Q&A & follow-up thread (/ask-question)
+│   ├── BlogKnowledgePodPage.jsx      # Standalone Blog & Knowledge Pod workspace
+│   ├── Blogs.jsx                     # Legacy blog page (unrouted; /blogs redirects to /articles)
+│   ├── EventRegistrationPage.jsx     # Event registration router (dispatches Reflect / Veer Vanshaj)
+│   ├── Form.jsx                      # Generic iframe form wrapper (relocated from components/)
+│   ├── InterestsPage.jsx             # Static volunteering areas of interest page
+│   ├── LibraryPage.jsx               # Sanskar Library catalog (public read; auth-gated writes)
+│   ├── LibraryRegistrationPage.jsx   # Library/Pathshala registration
+│   ├── PrivacyPolicy.jsx             # Privacy policy page
+│   ├── Profile.jsx                   # Public profile page
+│   ├── Project.jsx                   # Individual project detail page (relocated from components/)
+│   ├── Projects.jsx                  # Projects catalog wrapper
+│   ├── ReconnectRegistrationPage.jsx # Reconnect event registration (standalone layout)
+│   ├── ReflectAskQuestionPage.jsx    # Reflect Q&A submission form
+│   ├── ReflectRegistrationPage.jsx   # Reflect registration form (rendered by EventRegistrationPage)
+│   ├── SamarpanamPage.jsx            # SAMARPANAM event nomination form
+│   ├── SourceDetailPage.jsx          # Scriptural source detail page (QR target)
+│   ├── SourcesIndexPage.jsx          # Scriptural sources directory
+│   ├── TermsOfService.jsx            # Terms of service page
+│   ├── VeerVanshajRegistrationPage.jsx # Veer Vanshaj registration (rendered by EventRegistrationPage)
+│   ├── VolunteerRegistration.jsx     # Volunteer registration page wrapper
 │   │
-│   ├── admin/                    # Admin sub-pages (tab content)
-│   │   ├── AdminTasks.jsx            # Tasks management (31KB)
-│   │   ├── AdminTimesheets.jsx       # Timesheets approval (22KB)
-│   │   ├── AdminAppraisals.jsx       # Volunteer appraisals
-│   │   ├── AdminInquiries.jsx        # Project inquiries
-│   │   ├── AdminEventRegistrations.jsx # Event registration management (31KB)
-│   │   ├── AdminIdeas.jsx            # Ideas review & approval
-│   │   ├── AdminSTC.jsx              # Spiritual Task management (50KB)
-│   │   ├── AdminKalyanMitras.jsx     # Kalyan Mitra assignments
-│   │   ├── AdminSamarpanam.jsx       # Samarpanam nominations
-│   │   ├── AdminRevaSessions.jsx     # Reva session management
-│   │   └── AdminKivaSessions.jsx     # Kiva session management
+│   ├── AdminLogin.jsx                # Admin portal login (verifies admin authorization)
+│   ├── AdminDashboard.jsx            # Admin panel (tabbed, role-verified)
+│   ├── AdminAddProject.jsx           # Admin add project page
+│   ├── AdminEditProject.jsx          # Admin edit project page (also Reva/Kiva PMs)
 │   │
-│   └── dashboard/                # Volunteer dashboard pages (protected routes)
-│       ├── VolunteerDashboard.jsx    # Dashboard home (37KB)
-│       ├── TasksPage.jsx            # My tasks view
-│       ├── TimesheetPage.jsx        # Timesheet submission
-│       ├── ProfilePage.jsx          # Profile editing (52KB)
-│       ├── AssignedProjectsPage.jsx  # Pod / project assignments (20KB)
+│   ├── admin/                        # Admin sub-pages (tab content & routed views)
+│   │   ├── AdminAppraisals.jsx
+│   │   ├── AdminEventRegistrations.jsx
+│   │   ├── AdminIdeas.jsx
+│   │   ├── AdminInquiries.jsx        # Also routed directly at /admin/inquiries (AdminRoute)
+│   │   ├── AdminKalyanMitras.jsx
+│   │   ├── AdminKivaSessions.jsx
+│   │   ├── AdminRevaSessions.jsx
+│   │   ├── AdminSamarpanam.jsx
+│   │   ├── AdminSTC.jsx
+│   │   ├── AdminTasks.jsx
+│   │   └── AdminTimesheets.jsx
+│   │
+│   └── dashboard/                    # Volunteer dashboard pages (ProtectedRoute / RoleRoute)
+│       ├── AssignedProjectsPage.jsx  # Default /dashboard destination (Pods & Upcoming Events)
 │       ├── BlogKnowledgeHub.jsx      # Blog & Knowledge Pod ticket & review hub
-│       ├── VolunteerIdeas.jsx        # Idea submission
-│       ├── VolunteerSTC.jsx          # Spiritual task completion
-│       ├── PoliciesPage.jsx          # Org policies viewer (22KB)
-│       ├── ManagerHub.jsx            # Manager dashboard (87KB — largest page)
-│       ├── TeamLeaderHub.jsx         # Team leader dashboard (64KB)
-│       ├── KalyanMitraHub.jsx        # Kalyan Mitra mentoring hub (19KB)
 │       ├── IdeasHub.jsx              # Ideas management for CP/VCP
-│       ├── ItAdminHub.jsx            # IT Admin verification hub (26KB)
-│       ├── OnboardingHub.jsx         # Onboarding team hub (27KB)
-│       ├── MasterSheet.jsx           # Master volunteer sheet (30KB)
-│       └── PodManagementHub.jsx      # Pod management (174KB — absolute largest)
+│       ├── ItAdminHub.jsx            # IT Admin verification hub
+│       ├── KalyanMitraHub.jsx        # Kalyan Mitra mentoring hub
+│       ├── ManagerHub.jsx            # Manager dashboard
+│       ├── MasterSheet.jsx           # Master volunteer sheet (IT Admin / Onboarding)
+│       ├── OnboardingHub.jsx         # Onboarding team hub
+│       ├── PodManagementHub.jsx      # Pod management hub
+│       ├── PoliciesPage.jsx          # Org policies viewer (also public at /policies)
+│       ├── ProfilePage.jsx           # Profile editing
+│       ├── TasksPage.jsx             # My tasks view
+│       ├── TeamLeaderHub.jsx         # Team leader dashboard
+│       ├── TimesheetPage.jsx         # Timesheet submission
+│       ├── VolunteerDashboard.jsx    # Legacy dashboard home (unrouted)
+│       ├── VolunteerIdeas.jsx        # Idea submission
+│       └── VolunteerSTC.jsx          # Spiritual task completion
 ```
 
-## Route Map
+---
 
-### Public Routes (with `MainLayout` — Navbar + Footer)
+## Route Splitting & Suspense
+
+In `src/App.jsx`, `Home` is imported eagerly for fast initial paint. All other public, admin, and dashboard pages are loaded with `React.lazy(...)` inside a single `<Suspense fallback={<PageSuspenseFallback />}>` boundary rendering `<LoadingSpinner />`.
+
+---
+
+## Route Map (Matches `src/App.jsx`)
+
+### Public Routes (`MainLayout` — Navbar + Footer)
 | Route | Component | Purpose |
 |---|---|---|
-| `/` | `Home` | Landing page with carousel |
-| `/blogs` | `Blogs` | Blog listing |
+| `/` | `Home` | Landing page |
+| `/articles` | `ArticlesPage` | Published articles & reflections listing |
+| `/articles/:slug` | `ArticleDetailPage` | Individual article reader |
+| `/blogs`, `/blog/*` | `Navigate` → `/articles` | Legacy blog redirects |
 | `/aboutus` | `AboutUs` | About the organization |
 | `/projects` | `Projects` | Projects catalog |
-| `/project/:title` | `Project` | Individual project detail |
-| `/projects/:id/event-registration` | `EventRegistrationPage` | Event registration form |
+| `/project/:title` | `Project` | Individual project detail (accepts ID or title) |
+| `/projects/:id/event-registration` | `EventRegistrationPage` | Event registration (delegates to `ReflectRegistrationPage` / `VeerVanshajRegistrationPage` when applicable) |
 | `/profile` | `Profile` | Public profile |
-| `/form` | `Form` | Generic form |
+| `/form` | `Form` | Embedded external form (`formLink` validated via `sanitizeExternalUrl`) |
 | `/volunteer-registration` | `VolunteerRegistration` | Volunteer signup |
-| `/interests` | `InterestsPage` | Volunteering interests |
+| `/policies` | `PoliciesPage` | Organization policies (public view) |
+| `/interests` | `InterestsPage` | Static volunteering areas of interest |
 | `/privacy-policy` | `PrivacyPolicy` | Privacy policy |
 | `/terms` | `TermsOfService` | Terms of service |
-| `/policies` | `PoliciesPage` | Organization policies |
-| `/library` | `LibraryPage` | Sanskar Library catalog |
-| `/library-registration` | `LibraryRegistrationPage` | Library registration |
-| `/ask-question` | `AskQuestionPage` | General questions about Jainism & Life |
-| `/samarpanam` | `SamarpanamPage` | SAMARPANAM event nomination form |
-| `/articles` & `/articles/:slug` | `ArticlesPage` / `ArticleDetailPage` | Published articles & reflections |
-| `/blog-knowledge` | `BlogKnowledgePodPage` | Standalone Blog & Knowledge Pod workspace (PM, Sub-Heads, Preparers, Reviewers) |
+| `/library` | `LibraryPage` | Sanskar Library catalog (public read-only; writes require sign-in) |
+| `/library-registration` | `LibraryRegistrationPage` | Library / Pathshala registration (`/library-registartion` redirects here) |
+| `/reflect-questions`, `/reflect/ask-question` | `ReflectAskQuestionPage` | Reflect Q&A submission |
+| `/ask-question`, `/ask-question/:token` | `AskQuestionPage` | General Q&A & private thread (`/have-a-question`, `/ask` redirect here) |
+| `/samarpanam` | `SamarpanamPage` | SAMARPANAM event nomination (`/samarpanam-nomination` redirects here) |
+| `/jainific`, `/jainific-feedback`, `/jainific/feedback` | `Navigate` → `/project/134f3fc8-8546-4bb3-b39a-e671bfcb0808` | Direct Jainific project & feedback redirects |
 
-### Admin Routes (standalone layout)
+### Scriptural Source Routes (`MainLayout`)
 | Route | Component | Purpose |
 |---|---|---|
-| `/admin` | `AdminLogin` | Admin login page |
-| `/admin/dashboard` | `AdminDashboard` | Admin panel (tabbed) |
-| `/admin/add-project` | `AdminAddProject` | Create new project |
-| `/admin/edit-project/:id` | `AdminEditProject` | Edit existing project |
-| `/admin/inquiries` | `AdminInquiries` | View project inquiries |
+| `/sources` (`/source` redirects here) | `SourcesIndexPage` | Scriptural sources directory |
+| `/source/:slug`, `/sources/:slug`, `/5qr/:slug` | `SourceDetailPage` | Scriptural source detail by slug |
+| `/rebirth`, `/tripadi`, `/aura`, `/leshya`, `/aura-and-leshya`, `/psychology`, `/psychology-of-emotions`, `/evolution`, `/theory-of-evolution`, `/karma`, `/theory-of-karma`, `/aparigraha`, `/anekantvad`, `/sustainability`, `/food-science` | `SourceDetailPage` (`forcedSlug`) | Direct QR-code topic routes |
 
-### Dashboard Routes (protected — `DashboardLayout`)
-| Route | Component | Access |
+### Public Standalone Routes (No `MainLayout`)
+| Route | Component | Purpose |
 |---|---|---|
-| `/dashboard` | → redirects to `/dashboard/assigned-projects` | All volunteers |
-| `/dashboard/tasks` | `TasksPage` | All volunteers |
-| `/dashboard/blog-knowledge` | → redirects to `/blog-knowledge` | `PRJ-004` PM, Sub-Heads, or assignees |
-| `/dashboard/timesheet` | `TimesheetPage` | All volunteers |
-| `/dashboard/profile` | `ProfilePage` | All volunteers |
-| `/dashboard/share-idea` | `VolunteerIdeas` | All volunteers |
-| `/dashboard/stc` | `VolunteerSTC` | All volunteers |
-| `/dashboard/assigned-projects` | `AssignedProjectsPage` | All volunteers |
-| `/dashboard/policies` | `PoliciesPage` | All volunteers |
-| `/dashboard/manager` | `ManagerHub` | Managers only |
-| `/dashboard/team-leader` | `TeamLeaderHub` | Team leaders only |
-| `/dashboard/kalyan-mitra` | `KalyanMitraHub` | Kalyan Mitras only |
-| `/dashboard/ideas` | `IdeasHub` | CP/VCP only |
-| `/dashboard/it-admin` | `ItAdminHub` | IT Admins only |
-| `/dashboard/onboarding` | `OnboardingHub` | Onboarding team only |
-| `/dashboard/master-sheet` | `MasterSheet` | IT Admin / Onboarding |
-| `/dashboard/pod-management` | `PodManagementHub` | Managers / CP/VCP |
+| `/reconnect-registration` | `ReconnectRegistrationPage` | Standalone Reconnect event registration |
+| `/blog-knowledge` | `BlogKnowledgePodPage` | Standalone Blog & Knowledge Pod workspace (internally auth/role-aware) |
 
-## Layout Architecture
+> **Note:** `src/pages/ReflectRegistrationPage.jsx` and `src/pages/VeerVanshajRegistrationPage.jsx` are sub-views rendered inside `EventRegistrationPage` at `/projects/:id/event-registration` rather than top-level routes in `src/App.jsx`.
 
-```
-<AuthProvider>                    ← Global auth context
+### Admin Routes (`AdminRoute` in `src/components/auth/RouteGuards.jsx`)
+| Route | Guard | Component | Purpose |
+|---|---|---|---|
+| `/admin` | None (Login) | `AdminLogin` | Admin portal sign-in |
+| `/admin/dashboard` | `AdminRoute` | `AdminDashboard` | Tabbed admin portal |
+| `/admin/add-project` | `AdminRoute` | `AdminAddProject` | Create project |
+| `/admin/edit-project/:id` | `AdminRoute allowProjectManager` | `AdminEditProject` | Edit project (also Reva/Kiva project managers) |
+| `/admin/inquiries` | `AdminRoute` | `AdminInquiries` | Inquiries, feedback, and Q&A management |
+
+### Volunteer Dashboard Routes (`DashboardLayout`)
+| Route | Guard | Component | Access |
+|---|---|---|---|
+| `/dashboard` | `Navigate` → `/dashboard/assigned-projects` | — | Default redirect |
+| `/dashboard/share-idea` | `ProtectedRoute` | `VolunteerIdeas` | All authenticated volunteers |
+| `/dashboard/tasks` | `ProtectedRoute` | `TasksPage` | All authenticated volunteers |
+| `/dashboard/policies` | `ProtectedRoute` | `PoliciesPage` | All authenticated volunteers |
+| `/dashboard/timesheet` | `ProtectedRoute` | `TimesheetPage` | All authenticated volunteers |
+| `/dashboard/profile` | `ProtectedRoute` | `ProfilePage` | All authenticated volunteers |
+| `/dashboard/stc` | `ProtectedRoute` | `VolunteerSTC` | All authenticated volunteers |
+| `/dashboard/assigned-projects` | `ProtectedRoute` | `AssignedProjectsPage` | All authenticated volunteers |
+| `/dashboard/manager` | `RoleRoute` | `ManagerHub` | `user?.isManager` |
+| `/dashboard/team-leader` | `RoleRoute` | `TeamLeaderHub` | `user?.isTeamLeader` or non-empty `team_leader_for` |
+| `/dashboard/kalyan-mitra` | `RoleRoute` | `KalyanMitraHub` | `user?.isKalyanMitra` |
+| `/dashboard/ideas` | `RoleRoute` | `IdeasHub` | `Chair Person`, `Vice Chair Person`, or `isCPOrVCP` |
+| `/dashboard/it-admin` | `RoleRoute` | `ItAdminHub` | `user?.isITAdmin` |
+| `/dashboard/onboarding` | `RoleRoute` | `OnboardingHub` | `user?.isOnboardingTeam` |
+| `/dashboard/master-sheet` | `RoleRoute` | `MasterSheet` | `user?.isITAdmin \|\| user?.isOnboardingTeam` |
+| `/dashboard/pod-management` | `RoleRoute` | `PodManagementHub` | `managed_projects.length > 0 \|\| user?.isCPOrVCP` |
+| `/dashboard/blog-knowledge` | `Navigate` → `/blog-knowledge` | — | Redirect to standalone workspace |
+
+---
+
+## Layout & Guard Architecture
+
+```text
+<AuthProvider>                        ← Session-verified auth context
   <Router>
-    <CookieConsent />             ← Always rendered
-    <Routes>
-      {/* Public */}
-      <MainLayout>                ← Navbar + Footer wrapper
-        <Page />
-      </MainLayout>
+    <ScrollToTop />
+    <CookieConsent />
+    <Suspense fallback={<PageSuspenseFallback />}>
+      <Routes>
+        {/* Public */}
+        <MainLayout>                  ← Navbar + <main className="content"> + Footer
+          <PublicPage />
+        </MainLayout>
 
-      {/* Admin */}
-      <AdminPage />               ← Standalone (own auth check)
+        {/* Admin (verified Supabase Auth session + admin/role authorization) */}
+        <AdminRoute>
+          <AdminPage />
+        </AdminRoute>
 
-      {/* Dashboard */}
-      <ProtectedRoute>            ← Redirects to / if not logged in
-        <DashboardLayout>         ← Sidebar + Header
-          <DashboardPage />
-        </DashboardLayout>
-      </ProtectedRoute>
-    </Routes>
+        {/* Volunteer Dashboard */}
+        <ProtectedRoute>              ← Requires verified volunteer session
+          <DashboardLayout>           ← Sidebar + Header + Notifications
+            <DashboardPage />
+          </DashboardLayout>
+        </ProtectedRoute>
+
+        {/* Role-gated Hubs */}
+        <RoleRoute allow={predicate}> ← Requires login + role predicate
+          <DashboardLayout>
+            <HubPage />
+          </DashboardLayout>
+        </RoleRoute>
+      </Routes>
+    </Suspense>
   </Router>
 </AuthProvider>
 ```

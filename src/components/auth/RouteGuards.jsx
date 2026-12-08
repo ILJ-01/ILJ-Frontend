@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { isAuthorizedAdmin, verifyAdminAccess } from '@/lib/security';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 const FullPageLoader = () => (
@@ -9,24 +10,6 @@ const FullPageLoader = () => (
         <LoadingSpinner />
     </div>
 );
-
-/**
- * Checks whether the current Supabase Auth session + volunteer context
- * is authorized for admin portal routes.
- */
-export function isAuthorizedAdmin(session, user, { allowProjectManager = false } = {}) {
-    if (!session || !session.user) {
-        return false;
-    }
-
-    const email = (session.user.email || '').trim().toLowerCase();
-    const isAdminEmail = email === 'admin@ilovejinshasan.org';
-    const hasAdminMetadata = session.user.app_metadata?.role === 'admin';
-    const isPrivilegedVolunteer = Boolean(user?.isCPOrVCP || user?.isITAdmin);
-    const isManagerAllowed = allowProjectManager && Boolean(user?.isManager);
-
-    return isAdminEmail || hasAdminMetadata || isPrivilegedVolunteer || isManagerAllowed;
-}
 
 /**
  * Protects volunteer dashboard routes — requires an authenticated volunteer session.
@@ -73,6 +56,7 @@ export function RoleRoute({ children, allow, redirectTo = '/dashboard/assigned-p
 export function AdminRoute({ children, allowProjectManager = false }) {
     const { user, loading: authLoading } = useAuth();
     const [sessionState, setSessionState] = useState({ checked: false, session: null });
+    const [asyncAuthState, setAsyncAuthState] = useState({ key: null, authorized: false });
 
     useEffect(() => {
         let isMounted = true;
@@ -104,17 +88,63 @@ export function AdminRoute({ children, allowProjectManager = false }) {
         };
     }, []);
 
+    const session = sessionState.session;
+    const syncAuthorized = isAuthorizedAdmin(session, user, { allowProjectManager });
+    const sessionEmail = (session?.user?.email || '').trim().toLowerCase();
+    const needsAsyncCheck = Boolean(
+        !authLoading &&
+        sessionState.checked &&
+        session &&
+        !syncAuthorized &&
+        !user &&
+        sessionEmail !== 'admin@ilovejinshasan.org'
+    );
+    const checkKey = needsAsyncCheck
+        ? `${session.user.id}:${allowProjectManager ? 'pm' : 'admin'}`
+        : null;
+
+    useEffect(() => {
+        if (!needsAsyncCheck || !checkKey) return;
+
+        let isMounted = true;
+        verifyAdminAccess(supabase, session, null, { allowProjectManager })
+            .then((allowed) => {
+                if (isMounted) {
+                    setAsyncAuthState({ key: checkKey, authorized: allowed });
+                }
+            })
+            .catch(() => {
+                if (isMounted) {
+                    setAsyncAuthState({ key: checkKey, authorized: false });
+                }
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [needsAsyncCheck, checkKey, session, allowProjectManager]);
+
     if (authLoading || !sessionState.checked) {
         return <FullPageLoader />;
     }
 
-    if (!sessionState.session) {
+    if (!session) {
         return <Navigate to="/admin" replace />;
     }
 
-    if (!isAuthorizedAdmin(sessionState.session, user, { allowProjectManager })) {
-        return <Navigate to={user ? '/dashboard' : '/admin'} replace />;
+    if (syncAuthorized) {
+        return children;
     }
 
-    return children;
+    if (needsAsyncCheck) {
+        if (asyncAuthState.key !== checkKey) {
+            return <FullPageLoader />;
+        }
+        if (asyncAuthState.authorized) {
+            return children;
+        }
+        return <Navigate to="/admin" replace />;
+    }
+
+    return <Navigate to={user ? '/dashboard' : '/admin'} replace />;
 }

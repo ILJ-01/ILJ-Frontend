@@ -9,12 +9,10 @@ import {
 } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { useAuth } from "@/context/AuthContext";
-import { isAuthorizedAdmin } from "@/components/auth/RouteGuards";
-import { getSafeErrorMessage } from "@/lib/security";
+import { getSafeErrorMessage, verifyAdminAccess } from "@/lib/security";
 import {
     getQuestionThreadUrl,
-    generateWhatsAppLink,
-    formatWhatsAppPhone
+    generateWhatsAppLink
 } from "@/lib/questionUtils";
 
 export default function AdminInquiries() {
@@ -50,7 +48,9 @@ export default function AdminInquiries() {
                 navigate('/admin', { replace: true });
                 return;
             }
-            if (!isAuthorizedAdmin(session, user)) {
+            const isAuthorized = await verifyAdminAccess(supabase, session, user);
+            if (!isMounted) return;
+            if (!isAuthorized) {
                 navigate(user ? '/dashboard' : '/admin', { replace: true });
                 return;
             }
@@ -223,7 +223,7 @@ export default function AdminInquiries() {
 
     const handleToggleStatus = async (questionId, newStatus) => {
         try {
-            const { data: res, error } = await supabase.rpc('toggle_question_status', {
+            const { error } = await supabase.rpc('toggle_question_status', {
                 p_question_id: questionId,
                 p_status: newStatus
             });

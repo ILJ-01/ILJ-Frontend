@@ -1,9 +1,20 @@
 /**
  * Security utilities for URL sanitization, input validation,
- * file upload checks, cryptographic password generation, and safe error formatting.
+ * admin authorization checks, cryptographic password generation, and safe error formatting.
  */
 
-const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
+const SUPER_ADMIN_ILJ_IDS = ['ILJ-001', 'ILJ-002', 'ILJ-007'];
+
+function hasControlCharacters(value) {
+    for (let i = 0; i < value.length; i += 1) {
+        const code = value.charCodeAt(i);
+        if (code <= 0x1f || code === 0x7f) {
+            return true;
+        }
+    }
+    return false;
+}
+
 const POSTGREST_TOKEN_RE = /^[A-Za-z0-9+/=_-]+$/;
 
 const UPPERCASE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -36,7 +47,7 @@ export function sanitizeExternalUrl(url, { allowRelative = false } = {}) {
     if (typeof url !== 'string') return null;
 
     const trimmed = url.trim();
-    if (!trimmed || CONTROL_CHARS_RE.test(trimmed)) {
+    if (!trimmed || hasControlCharacters(trimmed)) {
         return null;
     }
 
@@ -238,4 +249,98 @@ export function getSafeErrorMessage(
     }
 
     return trimmed;
+}
+
+/**
+ * Checks whether the current Supabase Auth session + volunteer context
+ * is authorized for admin portal routes.
+ *
+ * @param {import('@supabase/supabase-js').Session | { user?: any } | null | undefined} session
+ * @param {Record<string, any> | null | undefined} user
+ * @param {{ allowProjectManager?: boolean }} [options]
+ * @returns {boolean}
+ */
+export function isAuthorizedAdmin(session, user, { allowProjectManager = false } = {}) {
+    if (!session || !session.user) {
+        return false;
+    }
+
+    const email = (session.user.email || '').trim().toLowerCase();
+    const isAdminEmail = email === 'admin@ilovejinshasan.org';
+    const hasAdminMetadata = session.user.app_metadata?.role === 'admin';
+    const isPrivilegedVolunteer = Boolean(user?.isCPOrVCP || user?.isITAdmin);
+    const isManagerAllowed = allowProjectManager && Boolean(user?.isManager);
+
+    return isAdminEmail || hasAdminMetadata || isPrivilegedVolunteer || isManagerAllowed;
+}
+
+/**
+ * Verifies admin portal authorization asynchronously, falling back to a
+ * database lookup on `volunteers` (and `projects` if `allowProjectManager` is true)
+ * when an IT Admin or CP/VCP signs in directly at `/admin` without AuthContext `user`.
+ *
+ * @param {import('@supabase/supabase-js').SupabaseClient} supabaseClient
+ * @param {import('@supabase/supabase-js').Session | { user?: any } | null | undefined} session
+ * @param {Record<string, any> | null | undefined} user
+ * @param {{ allowProjectManager?: boolean }} [options]
+ * @returns {Promise<boolean>}
+ */
+export async function verifyAdminAccess(
+    supabaseClient,
+    session,
+    user,
+    { allowProjectManager = false } = {}
+) {
+    if (isAuthorizedAdmin(session, user, { allowProjectManager })) {
+        return true;
+    }
+
+    if (!session?.user?.id || user) {
+        return false;
+    }
+
+    const email = (session.user.email || '').trim().toLowerCase();
+    if (email === 'admin@ilovejinshasan.org') {
+        return true;
+    }
+
+    try {
+        const { data: volunteer, error } = await supabaseClient
+            .from('volunteers')
+            .select('ilj_id, is_it_admin')
+            .eq('id', session.user.id)
+            .maybeSingle();
+
+        if (error) {
+            return false;
+        }
+
+        const upperIljId = (volunteer?.ilj_id || '').trim().toUpperCase();
+        const isSuperAdmin = Boolean(
+            volunteer?.is_it_admin || SUPER_ADMIN_ILJ_IDS.includes(upperIljId)
+        );
+        if (isSuperAdmin) {
+            return true;
+        }
+
+        if (allowProjectManager) {
+            const safeUserId = sanitizePostgrestToken(String(session.user.id));
+            if (!safeUserId) {
+                return false;
+            }
+            const { data: managedProjects, error: projError } = await supabaseClient
+                .from('projects')
+                .select('id')
+                .or(`manager_id.eq.${safeUserId},sub_head_ids.cs.{${safeUserId}}`)
+                .limit(1);
+
+            if (!projError && Array.isArray(managedProjects) && managedProjects.length > 0) {
+                return true;
+            }
+        }
+    } catch {
+        return false;
+    }
+
+    return false;
 }

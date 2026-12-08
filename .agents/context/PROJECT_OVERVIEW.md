@@ -5,104 +5,92 @@
 | Field | Value |
 |---|---|
 | **Name** | I Love Jinshasan (ILJ) |
-| **Purpose** | Volunteer Management Platform for a Jain community organization |
+| **Purpose** | Volunteer Management & Community Platform for a Jain organization |
 | **Domain** | Non-profit / Community / Volunteer Coordination |
-| **Live URL** | Deployed on **Vercel** (SPA with `vercel.json` catch-all rewrite) |
-| **Supabase Project** | `pdcgcqsgzupoyzklvoju` · Region `ap-northeast-1` · Postgres 17 |
+| **Live URL** | Deployed on **Vercel** (SPA with `vercel.json` security headers + catch-all rewrite) |
+| **Supabase Project** | `pdcgcqsgzupoyzklvoju` · Region `ap-northeast-1` · Postgres 17.6 |
 
 ## 2. Technology Stack
 
 ### Frontend
 | Layer | Technology |
 |---|---|
-| Framework | **React 19** (JSX, no TypeScript) |
-| Build Tool | **Vite 7** with `@vitejs/plugin-react-swc` |
-| Styling | **Tailwind CSS v4** (via `@tailwindcss/vite` plugin) + custom CSS |
-| UI Components | **Radix UI** primitives + **shadcn/ui** pattern (`components/ui/`) |
-| Routing | **React Router v7** (`react-router-dom`) |
+| Framework | **React 19** (`19.1.1`, pure JSX — no TypeScript) |
+| Build Tool | **Vite 7** (`^7.3.7`) with `@vitejs/plugin-react-swc` |
+| Styling | **Tailwind CSS v4** (`^4.1.17` via `@tailwindcss/vite`) + custom CSS |
+| UI Components | **Radix UI** primitives + **shadcn/ui** pattern (`src/components/ui/`) |
+| Routing | **React Router v7** (`react-router-dom` `^7.12.0`) with `React.lazy` + `Suspense` route splitting |
 | Forms | **React Hook Form** + **Zod** validation |
 | Animation | **Framer Motion** |
 | Icons | **Lucide React** + **React Icons** |
-| Carousel | **Embla Carousel** (with autoplay) + **Swiper** |
-| PDF Export | **jsPDF** + **jspdf-autotable** |
-| Excel Export | **xlsx** |
-| Calendar | **React Day Picker** + **date-fns** |
-| ICS Export | Custom `src/lib/ics.js` |
+| Carousel | **Embla Carousel** (with autoplay) + **Swiper** (`^12.1.2`) |
+| Export / Import | **jsPDF** + **jspdf-autotable**, **xlsx** |
+| Calendar | **React Day Picker** + **date-fns** + custom `src/lib/ics.js` |
+| Security Helpers | Custom `src/lib/security.js` + `src/components/auth/RouteGuards.jsx` |
 
-### Backend (Supabase — serverless)
+### Backend (Supabase — Serverless)
 | Layer | Technology |
 |---|---|
-| Database | **PostgreSQL 17** via Supabase |
-| Auth | **Supabase Auth** (email/password) synced with custom `volunteers` table |
-| API | Supabase **auto-generated REST API** + **RPC functions** |
-| Storage | Supabase Storage (project photos, payment screenshots, photographs) |
-| Edge Functions | 6 Deno edge functions (email, notifications, migrations) |
-| RLS | Row Level Security enabled on **all 25 tables** |
+| Database | **PostgreSQL 17.6** via Supabase (**32 `public` tables**, all RLS-enabled) |
+| Auth | **Supabase Auth** (JWT) synchronized with custom `public.volunteers` table |
+| API | Supabase **auto-generated REST API (PostgREST)** + **25 `public` functions/triggers** |
+| Storage | Supabase Storage (`project-banners`, `event-banners`, `project-gallery`, `event-payments`) |
+| Edge Functions | Deno Edge Functions (`supabase/functions/send-birthday-email/index.ts` stored in repo; 6 others deployed in Supabase) |
+| SQL Scripts | `supabase/sql/` (`create_reels_table.sql`, `fix_event_interest.sql`, and pending `security_hardening_migration.sql`) |
 
-### Hosting & DevOps
+### Hosting, DevOps & Backup Retention
 | Layer | Technology |
 |---|---|
-| Hosting | **Vercel** (static SPA) |
-| VCS | **Git** (GitHub) |
-| Path Aliases | `@` → `./src` (configured in `vite.config.js` + `jsconfig.json`) |
+| Hosting | **Vercel** (`vercel.json` applies `Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Content-Security-Policy` headers + SPA rewrite) |
+| VCS & CI | **Git** (GitHub) + `.github/workflows/keep_alive.yml` + `.github/workflows/monthly_backup.yml` |
+| Package Manager | **npm** (`package-lock.json`; `pnpm-lock.yaml` / `pnpm-workspace.yaml` gitignored) |
+| Backups | Single verified baseline `backups/backup_2026-12-07.sql` retained on `main` (86 older dumps pruned; `backups/*.sql` gitignored) |
+| Path Aliases | `@` → `./src` (`vite.config.js` + `jsconfig.json`) |
 
 ## 3. High-Level Architecture
 
-```
-┌─────────────────────────────────────────────────┐
-│                  VERCEL (CDN)                   │
-│         Static SPA — React + Vite               │
-└────────────────────┬────────────────────────────┘
-                     │ HTTPS
-┌────────────────────▼────────────────────────────┐
-│              SUPABASE CLOUD                     │
-│                                                 │
-│  ┌──────────┐  ┌──────────┐  ┌──────────────┐  │
-│  │ Auth     │  │ PostgREST│  │ Edge         │  │
-│  │ (JWT)    │  │ (REST)   │  │ Functions    │  │
-│  └────┬─────┘  └────┬─────┘  └──────┬───────┘  │
-│       │              │               │          │
-│  ┌────▼──────────────▼───────────────▼───────┐  │
-│  │            PostgreSQL 17                   │  │
-│  │  25 tables · 16 RPC functions · 5 triggers │  │
-│  │  RLS on all tables                         │  │
-│  └────────────────────────────────────────────┘  │
-│                                                 │
-│  ┌────────────────────────────────────────────┐  │
-│  │          Supabase Storage                  │  │
-│  │  (project-photos, payment-screenshots)     │  │
-│  └────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────┘
+```text
+┌─────────────────────────────────────────────────────────┐
+│                    VERCEL (CDN)                         │
+│  Static SPA (React 19 + Vite 7, lazy-loaded routes)     │
+│  Security Headers + CSP + SPA Rewrites (vercel.json)    │
+└───────────────────────────┬─────────────────────────────┘
+                            │ HTTPS
+┌───────────────────────────▼─────────────────────────────┐
+│                   SUPABASE CLOUD                        │
+│                                                         │
+│  ┌──────────┐  ┌──────────┐  ┌───────────────────────┐  │
+│  │ Auth     │  │ PostgREST│  │ Edge Functions        │  │
+│  │ (JWT)    │  │ (REST)   │  │ (send-birthday-email) │  │
+│  └────┬─────┘  └────┬─────┘  └───────────┬───────────┘  │
+│       │             │                    │              │
+│  ┌────▼─────────────▼────────────────────▼───────────┐  │
+│  │                  PostgreSQL 17.6                  │  │
+│  │  32 public tables · 25 public functions · RLS     │  │
+│  └───────────────────────────────────────────────────┘  │
+│                                                         │
+│  ┌───────────────────────────────────────────────────┐  │
+│  │                Supabase Storage                   │  │
+│  │  project-banners · event-banners · project-gallery│  │
+│  │  event-payments                                   │  │
+│  └───────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────┘
 ```
 
 ## 4. Application Domains
 
-The app serves **two distinct user groups** with separate route trees:
-
-### Public Website (`/`, `/projects`, `/aboutus`, etc.)
-- Marketing site with carousel, projects showcase, blogs
-- Volunteer registration form (public)
-- Event registration forms (public, per-project)
-- Library catalog & registration
-- Project inquiry forms
-
-### Volunteer Dashboard (`/dashboard/*`) — Protected
-- Personal dashboard (events, tasks, timesheets, profile)
-- Role-based hub pages (Manager, Team Leader, Kalyan Mitra, IT Admin, Onboarding, Pod Management)
-- Ideas submission & spiritual task tracking (STC)
-
-### Admin Panel (`/admin/*`)
-- Separate login with Supabase Auth session check
-- Full CRUD on volunteers, projects, events, tasks, timesheets
-- Appraisals, inquiries, ideas management, STC management
-- Kiva/Reva session management, Kalyan Mitra assignments
+1. **Public Website (`/`, `/projects`, `/project/:title`, `/articles`, `/library`, `/sources`, `/ask-question`, `/samarpanam`, etc.)**:
+   - Organization showcase, articles & reflections, scriptural QR source pages, project catalogs/inquiries/feedback, volunteer & event registrations, Sanskar Library catalog (public read-only), and public Q&A threads.
+2. **Volunteer Dashboard (`/dashboard/*` — `ProtectedRoute` / `RoleRoute`)**:
+   - Personal volunteer workspace (`/dashboard/assigned-projects`, `tasks`, `timesheet`, `profile`, `share-idea`, `stc`, `policies`) plus role-gated hubs (`ManagerHub`, `TeamLeaderHub`, `KalyanMitraHub`, `IdeasHub`, `ItAdminHub`, `OnboardingHub`, `MasterSheet`, `PodManagementHub`) and standalone `/blog-knowledge`.
+3. **Admin Portal (`/admin`, `/admin/*` — `AdminRoute`)**:
+   - Dedicated Supabase Auth sign-in (`AdminLogin`) verified against admin email/metadata or `isITAdmin` / `isCPOrVCP`, managing volunteers (including suspend/reactivate/terminate), projects, tasks, timesheets, appraisals, inquiries/Q&A, registrations, ideas, STC, Kalyan Mitras, Reva/Kiva sessions, Samarpanam, and Blog & Knowledge Pod.
 
 ## 5. Key Conventions
 
-1. **No backend server** — all backend logic lives in Supabase (RPC, triggers, edge functions)
-2. **Auth is dual-layer** — custom `volunteers` table credentials + Supabase Auth session (synced via triggers)
-3. **ILJ IDs** — auto-generated sequential IDs like `ILJ-001`, `ILJ-002` via `generate_ilj_id()` trigger
-4. **Role hierarchy** — Volunteer → Team Leader → Manager → CP/VCP (ILJ-001, ILJ-002, ILJ-007)
-5. **Rank system** — Volunteer → Elite → Premier → Prestige → Legacy (based on hours + STC completions)
-6. **Brand color** — `#ae2b2b` (deep red) used throughout
-7. **Mobile-first dashboard** — responsive sidebar that collapses on mobile
+1. **No backend server** — all backend logic lives in Supabase (RPCs, triggers, RLS, Edge Functions).
+2. **Dual-layer auth with session verification** — `AuthContext` validates a live Supabase Auth JWT before trusting cached `localStorage('ilj_user')`, and `RouteGuards.jsx` gates `/dashboard/*` and `/admin/*`.
+3. **ILJ IDs** — auto-generated sequential IDs (`ILJ-001`, `ILJ-002`, ...) via `generate_ilj_id()`.
+4. **Role hierarchy** — Volunteer → Team Leader → Pod Sub-Head / Manager → IT Admin / Onboarding → CP/VCP (`ILJ-001`, `ILJ-002`, `ILJ-007`).
+5. **Security helpers** — use `src/lib/security.js` for external URL sanitization, PostgREST token validation, file upload validation, cryptographic passwords, and safe error formatting.
+6. **Brand color** — `#ae2b2b` (deep red) used across buttons, active states, and accents.

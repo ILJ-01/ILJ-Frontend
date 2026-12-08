@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
-import { getSafeErrorMessage } from '@/lib/security';
-import { isAuthorizedAdmin } from '@/components/auth/RouteGuards';
+import { getSafeErrorMessage, verifyAdminAccess } from '@/lib/security';
 
 const AdminLogin = () => {
     const [credentials, setCredentials] = useState({ email: '', password: '' });
@@ -30,19 +29,11 @@ const AdminLogin = () => {
                 setError(getSafeErrorMessage(error, 'Invalid email or password.'));
             } else if (data.user) {
                 // Verify user is authorized for the admin portal before entering
-                let authorized = isAuthorizedAdmin(data.session || { user: data.user }, null);
-
-                if (!authorized) {
-                    const { data: volunteer } = await supabase
-                        .from('volunteers')
-                        .select('ilj_id, is_it_admin')
-                        .eq('id', data.user.id)
-                        .maybeSingle();
-
-                    const upperIljId = (volunteer?.ilj_id || '').trim().toUpperCase();
-                    const isCPOrVCP = ['ILJ-001', 'ILJ-002', 'ILJ-007'].includes(upperIljId);
-                    authorized = Boolean(volunteer?.is_it_admin || isCPOrVCP);
-                }
+                const authorized = await verifyAdminAccess(
+                    supabase,
+                    data.session || { user: data.user },
+                    null
+                );
 
                 if (!authorized) {
                     await supabase.auth.signOut();
