@@ -4,6 +4,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const ADMIN_SECRET = Deno.env.get("ADMIN_SECRET");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -11,8 +12,53 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-admin-secret",
 };
 
+function timingSafeEqual(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const aBytes = encoder.encode(a);
+  const bBytes = encoder.encode(b);
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  let diff = aBytes.length ^ bBytes.length;
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+function isAuthorizedRequest(req: Request): boolean {
+  const adminSecretHeader = req.headers.get("x-admin-secret")?.trim();
+  if (ADMIN_SECRET && ADMIN_SECRET.length > 0 && adminSecretHeader) {
+    if (timingSafeEqual(adminSecretHeader, ADMIN_SECRET)) {
+      return true;
+    }
+  }
+
+  const authHeader = req.headers.get("authorization")?.trim();
+  if (
+    SUPABASE_SERVICE_ROLE_KEY &&
+    SUPABASE_SERVICE_ROLE_KEY.length > 0 &&
+    authHeader
+  ) {
+    const match = authHeader.match(/^Bearer\s+(.+)$/i);
+    if (match && match[1] && timingSafeEqual(match[1].trim(), SUPABASE_SERVICE_ROLE_KEY)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function generateBirthdayEmailHtml(name: string): string {
-  const volunteerName = name && name.trim().length > 0 ? name.trim() : "Volunteer";
+  const rawName = name && name.trim().length > 0 ? name.trim() : "Volunteer";
+  const volunteerName = escapeHtml(rawName);
   return `
 <!DOCTYPE html>
 <html>
@@ -212,16 +258,16 @@ async function sendEmailViaResend(to: string, name: string): Promise<{ success: 
       }),
     });
 
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
     if (!res.ok) {
-      console.error("Resend API error:", data);
-      return { success: false, error: data?.message || "Failed to send email" };
+      console.error("Resend API request failed with status:", res.status);
+      return { success: false, error: "Failed to send email" };
     }
 
-    return { success: true, id: data.id };
-  } catch (err: any) {
-    console.error("Error sending email via Resend:", err);
-    return { success: false, error: err.message };
+    return { success: true, id: data?.id };
+  } catch {
+    console.error("Unexpected error sending email via Resend");
+    return { success: false, error: "Failed to send email" };
   }
 }
 
@@ -230,30 +276,65 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders });
   }
 
+  if (!isAuthorizedRequest(req)) {
+    return new Response(
+      JSON.stringify({ success: false, error: "Unauthorized" }),
+      {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+  }
+
   try {
     const supabase = createClient(
       SUPABASE_URL ?? "",
       SUPABASE_SERVICE_ROLE_KEY ?? ""
     );
 
-    let body: any = {};
+    let body: Record<string, unknown> = {};
     if (req.method === "POST") {
       try {
         const text = await req.text();
-        if (text) body = JSON.parse(text);
-      } catch (e) {
-        console.warn("Could not parse request body as JSON:", e);
+        if (text) {
+          const parsed = JSON.parse(text);
+          if (parsed && typeof parsed === "object") {
+            body = parsed as Record<string, unknown>;
+          }
+        }
+      } catch {
+        console.warn("Could not parse request body as JSON");
       }
     }
 
     // 1. Test Mode: Send to explicit test_email
-    if (body.test_email) {
-      console.log(`Sending test birthday email to ${body.test_email}`);
-      const result = await sendEmailViaResend(body.test_email, body.name || "Test Volunteer");
-      return new Response(JSON.stringify({ mode: "test", ...result }), {
-        status: result.success ? 200 : 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (typeof body.test_email === "string" && body.test_email.trim().length > 0) {
+      const testEmail = body.test_email.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail)) {
+        return new Response(
+          JSON.stringify({ success: false, error: "Invalid test_email address" }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          }
+        );
+      }
+
+      console.log("Processing test birthday email request");
+      const testName = typeof body.name === "string" ? body.name : "Test Volunteer";
+      const result = await sendEmailViaResend(testEmail, testName);
+      return new Response(
+        JSON.stringify({
+          mode: "test",
+          success: result.success,
+          ...(result.id ? { id: result.id } : {}),
+          ...(result.error ? { error: result.error } : {}),
+        }),
+        {
+          status: result.success ? 200 : 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
     }
 
     // 2. Fetch today's birthdays in IST
@@ -261,8 +342,8 @@ Deno.serve(async (req: Request) => {
     const { data: volunteers, error: rpcError } = await supabase.rpc("get_todays_birthdays");
 
     if (rpcError) {
-      console.error("RPC get_todays_birthdays error:", rpcError);
-      throw rpcError;
+      console.error("RPC get_todays_birthdays failed:", rpcError.code || "unknown_error");
+      throw new Error("Failed to fetch birthday recipients");
     }
 
     console.log(`Found ${volunteers?.length || 0} birthdays to process today.`);
@@ -295,9 +376,9 @@ Deno.serve(async (req: Request) => {
         results.push({
           id: vol.id,
           ilj_id: vol.ilj_id,
-          name: fullName,
-          email: vol.email,
-          ...sendResult,
+          success: sendResult.success,
+          ...(sendResult.id ? { id: sendResult.id } : {}),
+          ...(sendResult.error ? { error: sendResult.error } : {}),
         });
       }
     }
@@ -313,10 +394,10 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       }
     );
-  } catch (error: any) {
-    console.error("Top-level function error:", error);
+  } catch {
+    console.error("Unhandled error in send-birthday-email");
     return new Response(
-      JSON.stringify({ success: false, error: error.message }),
+      JSON.stringify({ success: false, error: "Internal server error" }),
       {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },

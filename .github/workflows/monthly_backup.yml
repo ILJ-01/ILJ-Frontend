@@ -40,6 +40,13 @@ jobs:
           echo "✅ Backup created successfully: backups/backup_$(date +%Y-%m-%d).sql ($(du -h backups/backup_$(date +%Y-%m-%d).sql | cut -f1))"
 
       - name: Commit and Push Backup
+        # SECURITY NOTE: Committing unencrypted pg_dump output to git stores PII
+        # (volunteers, auth.*, vault.secrets, password_hash) in permanent git history
+        # and grows the repository by ~2.7 MB/day.
+        # Recommended replacement once BACKUP_ENCRYPTION_KEY / private bucket secrets are set:
+        #   1) Encrypt dump: gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_ENCRYPTION_KEY" backups/backup_$(date +%Y-%m-%d).sql
+        #   2) Upload encrypted .gpg file via actions/upload-artifact@v4 (retention-days: 30)
+        #      or private S3/R2/GCS bucket, and remove `contents: write` + `git push`.
         run: |
           git config --global user.name 'GitHub Actions'
           git config --global user.email 'actions@github.com'

@@ -12,6 +12,18 @@ dist
 dist-ssr
 *.local
 
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Alternate package manager lockfiles (repo standardizes on npm package-lock.json)
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+# Database backups (contain PII/auth schemas; do not track new dumps in git)
+backups/*.sql
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
