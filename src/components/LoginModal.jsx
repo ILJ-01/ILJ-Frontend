@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { getSafeErrorMessage } from '@/lib/security';
 import { Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react';
 
 import {
@@ -67,7 +68,10 @@ export default function LoginModal({ isOpen, onClose }) {
                 }
             }, 500);
         } else {
-            setMessage({ type: 'error', text: result.error });
+            setMessage({
+                type: 'error',
+                text: getSafeErrorMessage(result.error, 'Invalid ILJ ID or password')
+            });
         }
 
         setIsLoading(false);
@@ -98,7 +102,10 @@ export default function LoginModal({ isOpen, onClose }) {
                 setResetData({ iljId: '', email: '', newPassword: '', confirmPassword: '' });
             }, 2000);
         } else {
-            setMessage({ type: 'error', text: result.error });
+            setMessage({
+                type: 'error',
+                text: getSafeErrorMessage(result.error, 'Failed to reset password. Please try again.')
+            });
         }
 
         setIsLoading(false);
@@ -116,6 +123,7 @@ export default function LoginModal({ isOpen, onClose }) {
             // Optional: reset forms after a delay
             setTimeout(() => {
                 setMessage({ type: '', text: '' });
+                setShowPassword(false);
                 setActiveTab('login');
             }, 300);
         }

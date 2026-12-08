@@ -1,20 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
+import { generateSecurePassword, getSafeErrorMessage } from '@/lib/security';
 
 export const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://pdcgcqsgzupoyzklvoju.supabase.co';
 export const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBkY2djcXNnenVwb3l6a2x2b2p1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0OTM0MDUsImV4cCI6MjA4NTA2OTQwNX0.Adh2epzvTt0jmif6x6FdJr0YphHtZ_spciyg9z1Et0s';
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-// Helper to generate random password
-function generateRandomPassword(length = 8) {
-    const charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    let password = "";
-    for (let i = 0; i < length; i++) {
-        const randomIndex = Math.floor(Math.random() * charset.length);
-        password += charset[randomIndex];
-    }
-    return password;
-}
 
 // Edge function URL for sending emails
 export const EDGE_FUNCTION_URL = `${supabaseUrl}/functions/v1/send-welcome-email`;
@@ -26,7 +16,7 @@ export const EDGE_FUNCTION_URL = `${supabaseUrl}/functions/v1/send-welcome-email
  */
 export async function registerVolunteer(formData) {
     try {
-        const generatedPassword = generateRandomPassword();
+        const generatedPassword = generateSecurePassword(12);
 
         // Prepare the data for RPC
         const rpcParams = {
@@ -67,17 +57,17 @@ export async function registerVolunteer(formData) {
         const { data, error } = await supabase.rpc('register_volunteer_secure', rpcParams);
 
         if (error) {
-            console.error('Registration RPC error:', error);
+            console.error('Registration RPC error:', getSafeErrorMessage(error));
             return {
                 success: false,
-                error: error.message || 'Failed to register volunteer'
+                error: getSafeErrorMessage(error, 'Failed to register volunteer')
             };
         }
 
         if (!data.success) {
             return {
                 success: false,
-                error: data.error
+                error: getSafeErrorMessage(data.error, 'Failed to register volunteer')
             };
         }
 
@@ -88,10 +78,10 @@ export async function registerVolunteer(formData) {
         };
 
     } catch (error) {
-        console.error('Registration error:', error);
+        console.error('Registration error:', getSafeErrorMessage(error));
         return {
             success: false,
-            error: error.message || 'An unexpected error occurred'
+            error: getSafeErrorMessage(error, 'An unexpected error occurred')
         };
     }
 }

@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase, supabaseUrl } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { isAuthorizedAdmin } from '../components/auth/RouteGuards';
+import { getSafeErrorMessage } from '../lib/security';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {
@@ -31,6 +34,7 @@ const RANKS = [
 
 const AdminDashboard = () => {
     const navigate = useNavigate();
+    const { user, loading: contextAuthLoading } = useAuth();
     // Persist active tab in sessionStorage so it survives navigation to sub-pages
     const [activeTab, setActiveTab] = useState(() => {
         const saved = sessionStorage.getItem('adminActiveTab');
@@ -60,19 +64,25 @@ const AdminDashboard = () => {
     }, [activeTab]);
 
     useEffect(() => {
+        if (contextAuthLoading) return;
+
         const checkAuth = async () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) {
-                navigate('/admin');
+                navigate('/admin', { replace: true });
                 return;
             }
-            // Only fetch data after auth is confirmed
+            if (!isAuthorizedAdmin(session, user)) {
+                navigate(user ? '/dashboard' : '/admin', { replace: true });
+                return;
+            }
+            // Only fetch data after admin authorization is confirmed
             setAuthLoading(false);
             fetchVolunteers();
             fetchProjects();
         };
         checkAuth();
-    }, [navigate]);
+    }, [navigate, contextAuthLoading, user]);
 
     const fetchVolunteers = async () => {
         try {
@@ -129,7 +139,7 @@ const AdminDashboard = () => {
 
             setOptions({ districts, preferences, skills: uniqueSkills });
         } catch (error) {
-            console.error('Error fetching volunteers:', error);
+            console.error('Error fetching volunteers:', getSafeErrorMessage(error));
         } finally {
             setLoadingVolunteers(false);
         }
@@ -150,7 +160,7 @@ const AdminDashboard = () => {
             setProjects(data || []);
 
         } catch (error) {
-            console.error('Error fetching projects:', error);
+            console.error('Error fetching projects:', getSafeErrorMessage(error));
         } finally {
             setLoadingProjects(false);
         }
@@ -247,8 +257,8 @@ const AdminDashboard = () => {
 
             XLSX.writeFile(workbook, "ILJ_Admin_Data.xlsx");
         } catch (error) {
-            console.error("Export failed:", error);
-            alert("Failed to export data. See console for details.");
+            console.error("Export failed:", getSafeErrorMessage(error));
+            alert("Failed to export data. Please try again.");
         }
     };
 

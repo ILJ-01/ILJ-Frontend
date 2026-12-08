@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { getSafeErrorMessage, sanitizePostgrestToken } from '@/lib/security';
 
 const AuthContext = createContext(null);
 
@@ -7,34 +8,80 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    const logout = useCallback(() => {
+        setUser(null);
+        localStorage.removeItem('ilj_user');
+        supabase.auth.signOut().catch(() => {});
+    }, []);
+
     useEffect(() => {
-        // Check for existing session in localStorage
-        const storedUser = localStorage.getItem('ilj_user');
-        if (storedUser) {
+        let isMounted = true;
+
+        const initAuth = async () => {
+            const storedUser = localStorage.getItem('ilj_user');
+            if (!storedUser) {
+                if (isMounted) setLoading(false);
+                return;
+            }
+
             try {
                 const parsedUser = JSON.parse(storedUser);
+                if (!parsedUser || typeof parsedUser !== 'object' || !parsedUser.id) {
+                    localStorage.removeItem('ilj_user');
+                    if (isMounted) setLoading(false);
+                    return;
+                }
+
                 if (parsedUser.activity_status === 'Suspended') {
-                    console.warn("Volunteer account is suspended. Logging out...");
+                    logout();
+                    if (isMounted) setLoading(false);
+                    return;
+                }
+
+                // Require a confirmed Supabase Auth session before granting authenticated UI state
+                const { data: { session }, error } = await supabase.auth.getSession();
+                if (!isMounted) return;
+
+                if (error || !session || !session.user) {
                     logout();
                     setLoading(false);
                     return;
                 }
-                setUser(parsedUser);
 
-                // Verify that Supabase Auth session is also active to keep them in sync.
-                // If they logged in before the RLS fix, they won't have a Supabase Auth session.
-                supabase.auth.getSession().then(({ data: { session } }) => {
-                    if (!session && parsedUser.email !== 'admin@ilovejinshasan.org') {
-                        console.warn("ILJ session exists but Supabase Auth session is missing. Logging out to resync...");
-                        logout();
-                    }
-                });
-            } catch (e) {
+                // Ensure the active JWT user matches the cached volunteer profile when non-admin
+                const sessionEmail = (session.user.email || '').trim().toLowerCase();
+                const storedEmail = (parsedUser.email || '').trim().toLowerCase();
+                if (storedEmail && sessionEmail && storedEmail !== sessionEmail && sessionEmail !== 'admin@ilovejinshasan.org') {
+                    logout();
+                    setLoading(false);
+                    return;
+                }
+
+                setUser(parsedUser);
+            } catch {
+                localStorage.removeItem('ilj_user');
+                setUser(null);
+            } finally {
+                if (isMounted) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        initAuth();
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+            if (event === 'SIGNED_OUT' && isMounted) {
+                setUser(null);
                 localStorage.removeItem('ilj_user');
             }
-        }
-        setLoading(false);
-    }, []);
+        });
+
+        return () => {
+            isMounted = false;
+            subscription?.unsubscribe();
+        };
+    }, [logout]);
 
     const login = async (iljId, password) => {
         try {
@@ -46,7 +93,10 @@ export function AuthProvider({ children }) {
             });
 
             if (error || !data || !data.success) {
-                return { success: false, error: (data?.error) || 'Invalid ILJ ID or password' };
+                return {
+                    success: false,
+                    error: getSafeErrorMessage(data?.error, 'Invalid ILJ ID or password')
+                };
             }
 
             const userData = data.user;
@@ -59,15 +109,17 @@ export function AuthProvider({ children }) {
 
             // If auth sign in fails (e.g. auth user not synced or password out of sync), force sync and retry
             if (authResult.error) {
-                console.warn("Auth sign in failed, attempting force sync...", authResult.error.message);
                 const { data: syncData, error: syncError } = await supabase.rpc('force_sync_auth_password', {
                     p_ilj_id: trimmedIljId.toUpperCase(),
                     p_password: password
                 });
 
                 if (syncError || !syncData?.success) {
-                    console.error("Force sync failed:", syncError || syncData?.error);
-                    return { success: false, error: authResult.error.message || 'Authentication session setup failed' };
+                    console.error('Auth sync failed:', getSafeErrorMessage(syncError || syncData?.error));
+                    return {
+                        success: false,
+                        error: getSafeErrorMessage(authResult.error, 'Authentication session setup failed')
+                    };
                 }
 
                 // Retry sign in after successful sync
@@ -77,8 +129,11 @@ export function AuthProvider({ children }) {
                 });
 
                 if (authResult.error) {
-                    console.error("Auth sign in retry failed:", authResult.error);
-                    return { success: false, error: authResult.error.message || 'Authentication session retry failed' };
+                    console.error('Auth sign in retry failed:', getSafeErrorMessage(authResult.error));
+                    return {
+                        success: false,
+                        error: getSafeErrorMessage(authResult.error, 'Authentication session retry failed')
+                    };
                 }
             }
 
@@ -120,15 +175,9 @@ export function AuthProvider({ children }) {
 
             return { success: true, user: userWithProjects };
         } catch (error) {
-            console.error('Login error:', error);
+            console.error('Login error:', getSafeErrorMessage(error));
             return { success: false, error: 'An error occurred during login' };
         }
-    };
-
-    const logout = () => {
-        setUser(null);
-        localStorage.removeItem('ilj_user');
-        supabase.auth.signOut().catch(err => console.error("Error signing out of Supabase auth:", err));
     };
 
     const updatePassword = async (iljId, email, newPassword) => {
@@ -143,28 +192,46 @@ export function AuthProvider({ children }) {
                 });
 
             if (error) {
-                console.error('RPC Error:', error);
+                console.error('Password reset RPC error:', getSafeErrorMessage(error));
                 return { success: false, error: 'Failed to request password reset. Please try again.' };
             }
 
             if (!data.success) {
-                return { success: false, error: data.error };
+                return {
+                    success: false,
+                    error: getSafeErrorMessage(data.error, 'Failed to reset password. Please try again.')
+                };
             }
 
             return { success: true, message: 'Password updated successfully' };
         } catch (error) {
-            console.error('Password reset error:', error);
+            console.error('Password reset error:', getSafeErrorMessage(error));
             return { success: false, error: 'An error occurred' };
         }
     };
 
     // Function to refresh user data (especially managed projects)
-    const refreshUser = async () => {
-        const currentUser = user || JSON.parse(localStorage.getItem('ilj_user'));
+    const refreshUser = useCallback(async () => {
+        let currentUser = user;
+        if (!currentUser) {
+            try {
+                const raw = localStorage.getItem('ilj_user');
+                currentUser = raw ? JSON.parse(raw) : null;
+            } catch {
+                localStorage.removeItem('ilj_user');
+                return;
+            }
+        }
         if (!currentUser?.id) return;
         if (currentUser.email === 'admin@ilovejinshasan.org') return;
 
         try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session || !session.user) {
+                logout();
+                return;
+            }
+
             // Fetch the updated volunteer profile
             const { data: updatedUserData, error: userError } = await supabase
                 .from('volunteers')
@@ -173,11 +240,10 @@ export function AuthProvider({ children }) {
                 .single();
 
             if (userError) {
-                console.error("Error fetching updated user data:", userError);
+                console.error('Error fetching updated user profile:', getSafeErrorMessage(userError));
             }
 
             if (updatedUserData?.activity_status === 'Suspended') {
-                console.warn("User account suspended during session refresh. Logging out...");
                 logout();
                 return;
             }
@@ -185,13 +251,19 @@ export function AuthProvider({ children }) {
             const mergedUser = updatedUserData || currentUser;
 
             // Fetch Projects Managed by User (where user is manager OR sub-head)
-            const { data: projects, error: projectError } = await supabase
-                .from('projects')
-                .select('*')
-                .or(`manager_id.eq.${currentUser.id},sub_head_ids.cs.{${currentUser.id}}`);
+            const safeUserId = sanitizePostgrestToken(String(currentUser.id));
+            let projects = null;
+            if (safeUserId) {
+                const { data: projData, error: projectError } = await supabase
+                    .from('projects')
+                    .select('*')
+                    .or(`manager_id.eq.${safeUserId},sub_head_ids.cs.{${safeUserId}}`);
 
-            if (projectError) {
-                console.error("Error fetching managed projects:", projectError);
+                if (projectError) {
+                    console.error('Error fetching managed projects:', getSafeErrorMessage(projectError));
+                } else {
+                    projects = projData;
+                }
             }
 
             const upperIljId = (mergedUser.ilj_id || '').trim().toUpperCase();
@@ -200,7 +272,6 @@ export function AuthProvider({ children }) {
             // Check admin status
             const isManager = (projects && projects.length > 0) || isCPOrVCP;
             const isTeamLeader = mergedUser.team_leader_for && mergedUser.team_leader_for.trim() !== '';
-
 
             // Count if user is kalyan mitra
             const fullName = `${mergedUser.first_name || ''} ${mergedUser.last_name || ''}`.trim();
@@ -233,16 +304,16 @@ export function AuthProvider({ children }) {
             localStorage.setItem('ilj_user', JSON.stringify(updatedUser));
 
         } catch (error) {
-            console.error("Error refreshing user context:", error);
+            console.error('Error refreshing user context:', getSafeErrorMessage(error));
         }
-    };
+    }, [user, logout]);
 
     // Refresh on mount to ensure permissions are up to date
     useEffect(() => {
-        if (user) {
+        if (!loading && user?.id) {
             refreshUser();
         }
-    }, [user?.id]);
+    }, [loading, user?.id]);
 
     return (
         <AuthContext.Provider value={{
