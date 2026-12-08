@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { isAuthorizedAdmin } from '../components/auth/RouteGuards';
+import { validateUploadFile, getSafeErrorMessage } from '../lib/security';
 import {
     ArrowLeft, Search, User,
     Check, X, Briefcase, Hash, Upload, Cloud, Eye
@@ -8,6 +11,7 @@ import {
 
 const AdminAddProject = () => {
     const navigate = useNavigate();
+    const { user, loading: contextAuthLoading } = useAuth();
     const [loading, setLoading] = useState(false);
     const [authLoading, setAuthLoading] = useState(true);
     const [volunteers, setVolunteers] = useState([]);
@@ -32,17 +36,23 @@ const AdminAddProject = () => {
     const [selectedManager, setSelectedManager] = useState(null); // Single object or ID
 
     useEffect(() => {
+        if (contextAuthLoading) return;
+
         const init = async () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) {
-                navigate('/admin');
+                navigate('/admin', { replace: true });
+                return;
+            }
+            if (!isAuthorizedAdmin(session, user)) {
+                navigate(user ? '/dashboard' : '/admin', { replace: true });
                 return;
             }
             setAuthLoading(false);
             fetchVolunteers();
         };
         init();
-    }, [navigate]);
+    }, [navigate, contextAuthLoading, user]);
 
     const fetchVolunteers = async () => {
         const { data, error } = await supabase
@@ -62,6 +72,12 @@ const AdminAddProject = () => {
     const handleFileChange = (e) => {
         const file = e.target.files[0];
         if (file) {
+            const validation = validateUploadFile(file);
+            if (!validation.valid) {
+                alert(validation.error);
+                e.target.value = '';
+                return;
+            }
             setBannerFile(file);
             setBannerPreview(URL.createObjectURL(file));
         }
@@ -90,9 +106,15 @@ const AdminAddProject = () => {
 
             // 1. Upload Image (Only if selected)
             if (bannerFile) {
-                const fileExt = bannerFile.name.split('.').pop();
-                const fileName = `${Math.random()}.${fileExt}`;
-                const filePath = `${fileName}`;
+                const validation = validateUploadFile(bannerFile);
+                if (!validation.valid) {
+                    alert(validation.error);
+                    setLoading(false);
+                    return;
+                }
+                const fileExt = (bannerFile.name.split('.').pop() || 'png').toLowerCase();
+                const uniqueId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}`;
+                const filePath = `${uniqueId}.${fileExt}`;
 
                 const { error: uploadError } = await supabase.storage
                     .from('project-banners')
@@ -142,8 +164,8 @@ const AdminAddProject = () => {
             navigate('/admin/dashboard');
 
         } catch (error) {
-            console.error('Error creating project:', error);
-            alert(`Failed to create project: ${error.message}`);
+            console.error('Error creating project:', getSafeErrorMessage(error));
+            alert(`Failed to create project: ${getSafeErrorMessage(error, 'Please try again.')}`);
         } finally {
             setLoading(false);
         }

@@ -1,14 +1,12 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { CheckCircle, Clock, AlertCircle, Briefcase, Star, MessageSquare, Calendar } from "lucide-react";
+import { CheckCircle, Clock, Star, MessageSquare, Calendar } from "lucide-react";
 import { downloadICS } from "@/lib/ics";
 
 export default function TasksPage() {
     const { user } = useAuth();
     const [tasks, setTasks] = useState([]);
-    const [opportunities, setOpportunities] = useState([]);
-    const [activeTab, setActiveTab] = useState("assigned");
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -27,44 +25,6 @@ export default function TasksPage() {
 
             if (taskError) throw taskError;
             setTasks(taskData || []);
-
-            // 2. Fetch General Opportunities
-            const { data: opps, error: oppError } = await supabase
-                .from('announcements')
-                .select(`
-                    *, 
-                    project:projects(title), 
-                    interests:announcement_interests(volunteer_id)
-                `)
-                .eq('type', 'task_opportunity')
-                .order('created_at', { ascending: false });
-
-            if (oppError) throw oppError;
-
-            // 3. Manually fetch creators
-            const creatorIds = opps ? [...new Set(opps.map(o => o.created_by).filter(Boolean))] : [];
-            let creatorsMap = {};
-
-            if (creatorIds.length > 0) {
-                const { data: creators, error: creatorError } = await supabase
-                    .from('volunteers')
-                    .select('id, first_name, last_name, email, mobile_number')
-                    .in('id', creatorIds);
-
-                if (!creatorError && creators) {
-                    creatorsMap = creators.reduce((acc, c) => ({ ...acc, [c.id]: c }), {});
-                }
-            }
-
-            // Process opportunities
-            const processedOpps = opps?.map(o => ({
-                ...o,
-                creator: creatorsMap[o.created_by] || null, // Map manually fetched creator
-                alreadyInterested: o.interests?.some(i => i.volunteer_id === user.id)
-            })) || [];
-
-            setOpportunities(processedOpps);
-
         } catch (err) {
             console.error("Fetch Data Error:", err);
         } finally {
@@ -85,52 +45,6 @@ export default function TasksPage() {
         } catch (e) {
             console.error("Update Status Error:", e);
             alert("Failed to update status");
-        }
-    };
-
-    const handleOpportunityInterest = async (announcementId) => {
-        try {
-            const announcement = opportunities.find(o => o.id === announcementId);
-
-            const { error } = await supabase
-                .from('announcement_interests')
-                .insert({ announcement_id: announcementId, volunteer_id: user.id });
-
-            if (error) throw error;
-
-            // Notify Manager
-            if (announcement?.created_by) {
-                await supabase.from('notifications').insert({
-                    user_id: announcement.created_by,
-                    message: `${user.first_name} ${user.last_name} is interested in: ${announcement.title}`,
-                    is_read: false
-                });
-            }
-
-            setOpportunities(prev => prev.map(o => o.id === announcementId ? { ...o, alreadyInterested: true } : o));
-            alert("Thanks! The project manager has been notified of your interest.");
-        } catch (e) {
-            console.error("Interest Error:", e);
-            alert("Could not mark interest. You might have already expressed interest.");
-        }
-    };
-
-    const handleRevokeTaskInterest = async (announcementId) => {
-        if (!confirm("Are you sure you want to revoke your interest for this opportunity?")) return;
-        try {
-            const { error } = await supabase
-                .from('announcement_interests')
-                .delete()
-                .eq('announcement_id', announcementId)
-                .eq('volunteer_id', user.id);
-
-            if (error) throw error;
-
-            setOpportunities(prev => prev.map(o => o.id === announcementId ? { ...o, alreadyInterested: false } : o));
-            alert("Interest revoked.");
-        } catch (e) {
-            console.error("Revoke Task Interest Error:", e);
-            alert("Action failed. Please try again.");
         }
     };
 

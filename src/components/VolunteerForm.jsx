@@ -660,6 +660,7 @@ export default function VolunteerForm() {
                             <a
                                 href="/interests"
                                 target="_blank"
+                                rel="noopener noreferrer"
                                 className="flex items-center gap-1.5 text-xs font-bold text-[#ae2b2b] hover:underline bg-white px-3 py-1.5 rounded-full border border-[#ae2b2b]/20 shadow-sm transition-all hover:shadow-md"
                             >
                                 <Info className="h-3.5 w-3.5" /> Know about each area of interest
@@ -1066,7 +1067,7 @@ export default function VolunteerForm() {
                                     I acknowledge that I have read and understood the organization's policies, including the Code of Conduct and Appraisal Plan.
                                 </label>
                                 <p className="text-sm text-muted-foreground">
-                                    You can view the full policies <a href="/policies" target="_blank" className="text-[#ae2b2b] font-semibold hover:underline">here</a>.
+                                    You can view the full policies <a href="/policies" target="_blank" rel="noopener noreferrer" className="text-[#ae2b2b] font-semibold hover:underline">here</a>.
                                 </p>
                             </div>
                         </div>
@@ -1124,9 +1125,9 @@ export default function VolunteerForm() {
                                 <div className="space-y-1 leading-none">
                                     <FormLabel className="font-normal text-sm text-gray-700 cursor-pointer">
                                         I have read and agree to the{" "}
-                                        <a href="/privacy-policy" target="_blank" className="font-bold text-[#ae2b2b] hover:underline">Privacy Policy</a>
+                                        <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-bold text-[#ae2b2b] hover:underline">Privacy Policy</a>
                                         {" "}and{" "}
-                                        <a href="/terms" target="_blank" className="font-bold text-[#ae2b2b] hover:underline">Terms & Conditions</a>.
+                                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-bold text-[#ae2b2b] hover:underline">Terms & Conditions</a>.
                                         I consent to the collection and processing of my personal data for volunteer management purposes in accordance with India's DPDP Act, 2023.
                                     </FormLabel>
                                     <FormMessage />

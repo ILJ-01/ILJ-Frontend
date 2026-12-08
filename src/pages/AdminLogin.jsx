@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Lock, User, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { getSafeErrorMessage } from '@/lib/security';
+import { isAuthorizedAdmin } from '@/components/auth/RouteGuards';
 
 const AdminLogin = () => {
     const [credentials, setCredentials] = useState({ email: '', password: '' });
@@ -25,17 +27,34 @@ const AdminLogin = () => {
             });
 
             if (error) {
-                setError(error.message);
+                setError(getSafeErrorMessage(error, 'Invalid email or password.'));
             } else if (data.user) {
-                // Determine if user is actually an admin
-                // For now, we assume if they can login here and have specific email, they are admin.
-                // Or check metadata.
-                // The RLS protects critical data anyway.
+                // Verify user is authorized for the admin portal before entering
+                let authorized = isAuthorizedAdmin(data.session || { user: data.user }, null);
+
+                if (!authorized) {
+                    const { data: volunteer } = await supabase
+                        .from('volunteers')
+                        .select('ilj_id, is_it_admin')
+                        .eq('id', data.user.id)
+                        .maybeSingle();
+
+                    const upperIljId = (volunteer?.ilj_id || '').trim().toUpperCase();
+                    const isCPOrVCP = ['ILJ-001', 'ILJ-002', 'ILJ-007'].includes(upperIljId);
+                    authorized = Boolean(volunteer?.is_it_admin || isCPOrVCP);
+                }
+
+                if (!authorized) {
+                    await supabase.auth.signOut();
+                    setError('Unauthorized: Admin access is required.');
+                    return;
+                }
+
                 navigate('/admin/dashboard');
             }
         } catch (err) {
-            setError('An unexpected error occurred.');
-            console.error(err);
+            setError(getSafeErrorMessage(err, 'An unexpected error occurred.'));
+            console.error('Admin login error:', getSafeErrorMessage(err));
         } finally {
             setLoading(false);
         }

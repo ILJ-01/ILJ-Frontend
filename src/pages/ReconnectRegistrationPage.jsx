@@ -4,6 +4,13 @@ import {
   Download, MessageCircle, Upload, Users, Utensils, X, ZoomIn
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { validateUploadFile } from "@/lib/security";
+
+const IMAGE_UPLOAD_RULES = {
+  allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+  allowedExtensions: ["jpg", "jpeg", "png", "webp"],
+  maxBytes: 6 * 1024 * 1024,
+};
 
 const RECONNECT_PROJECT_ID = "644691e8-6498-4d89-a46b-3f0184c94dc1";
 const WHATSAPP_GROUP_URL = "https://chat.whatsapp.com/BpzRM5VKU8f4dOmsPXZhnR?s=cl&p=a&mlu=4&ilr=4";
@@ -54,8 +61,9 @@ export default function ReconnectRegistrationPage() {
       return;
     }
 
-    if (paymentScreenshot.size > 6 * 1024 * 1024) {
-      setError("Please upload an image smaller than 6 MB.");
+    const validation = validateUploadFile(paymentScreenshot, IMAGE_UPLOAD_RULES);
+    if (!validation.valid) {
+      setError(validation.error);
       return;
     }
 
@@ -151,7 +159,7 @@ export default function ReconnectRegistrationPage() {
           <a
             href={WHATSAPP_GROUP_URL}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="inline-flex w-full items-center justify-center gap-2 bg-[#25D366] px-5 py-3.5 font-bold text-white transition hover:bg-[#1eb85a]"
           >
             <MessageCircle size={19} /> Join the WhatsApp group
@@ -290,7 +298,26 @@ export default function ReconnectRegistrationPage() {
             </section>
 
             <label className="block cursor-pointer rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-5 text-center transition hover:border-[#ae2b2b]">
-              <input required type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => { setPaymentScreenshot(event.target.files?.[0] || null); setError(""); }} className="sr-only" />
+              <input
+                required
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => {
+                  const file = event.target.files?.[0] || null;
+                  if (file) {
+                    const validation = validateUploadFile(file, IMAGE_UPLOAD_RULES);
+                    if (!validation.valid) {
+                      setError(validation.error);
+                      setPaymentScreenshot(null);
+                      event.target.value = "";
+                      return;
+                    }
+                  }
+                  setPaymentScreenshot(file);
+                  setError("");
+                }}
+                className="sr-only"
+              />
               {paymentScreenshot ? (
                 <span className="inline-flex items-center gap-2 text-sm font-bold text-[#27613d]"><CheckCircle2 size={20} /> {paymentScreenshot.name}</span>
               ) : (

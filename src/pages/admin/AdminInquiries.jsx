@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
 import {
     LayoutGrid, Search, Loader2, MessageSquare, MapPin,
@@ -8,6 +9,8 @@ import {
 } from "lucide-react";
 import * as XLSX from 'xlsx';
 import { useAuth } from "@/context/AuthContext";
+import { isAuthorizedAdmin } from "@/components/auth/RouteGuards";
+import { getSafeErrorMessage } from "@/lib/security";
 import {
     getQuestionThreadUrl,
     generateWhatsAppLink,
@@ -15,7 +18,9 @@ import {
 } from "@/lib/questionUtils";
 
 export default function AdminInquiries() {
+    const navigate = useNavigate();
     const { user, loading: authLoading } = useAuth();
+    const [authorized, setAuthorized] = useState(false);
     const [activeTab, setActiveTab] = useState("inquiries"); // 'inquiries', 'feedback', 'reflect_questions', or 'questions'
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -34,9 +39,35 @@ export default function AdminInquiries() {
     const [copiedId, setCopiedId] = useState(null);
 
     useEffect(() => {
+        if (authLoading) return;
+
+        let isMounted = true;
+        const verifyAdmin = async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!isMounted) return;
+
+            if (!session) {
+                navigate('/admin', { replace: true });
+                return;
+            }
+            if (!isAuthorizedAdmin(session, user)) {
+                navigate(user ? '/dashboard' : '/admin', { replace: true });
+                return;
+            }
+            setAuthorized(true);
+        };
+        verifyAdmin();
+
+        return () => {
+            isMounted = false;
+        };
+    }, [authLoading, user, navigate]);
+
+    useEffect(() => {
+        if (!authorized) return;
         fetchProjectsAndEvents();
         fetchData();
-    }, [activeTab]);
+    }, [authorized, activeTab]);
 
     const fetchProjectsAndEvents = async () => {
         const { data: pData } = await supabase.from('projects').select('id, title');
@@ -73,7 +104,7 @@ export default function AdminInquiries() {
             if (error) throw error;
             setData(result || []);
         } catch (err) {
-            console.error("Error fetching data:", err);
+            console.error("Error fetching data:", getSafeErrorMessage(err));
         } finally {
             setLoading(false);
         }
@@ -94,7 +125,7 @@ export default function AdminInquiries() {
             if (error) throw error;
             setData(prev => prev.filter(item => item.id !== id));
         } catch (err) {
-            console.error("Delete error:", err);
+            console.error("Delete error:", getSafeErrorMessage(err));
             alert("Failed to delete.");
         }
     };
@@ -183,8 +214,8 @@ export default function AdminInquiries() {
             setCloseAfterReply(false);
             alert("Reply saved & published successfully!");
         } catch (err) {
-            console.error("Error saving reply:", err);
-            alert("Failed to save reply: " + (err.message || "Unknown error"));
+            console.error("Error saving reply:", getSafeErrorMessage(err));
+            alert("Failed to save reply: " + getSafeErrorMessage(err, "Unknown error"));
         } finally {
             setIsSavingReply(false);
         }
@@ -207,7 +238,7 @@ export default function AdminInquiries() {
 
             setData(prev => prev.map(q => q.id === questionId ? { ...q, status: newStatus } : q));
         } catch (err) {
-            console.error("Error updating status:", err);
+            console.error("Error updating status:", getSafeErrorMessage(err));
             alert("Failed to update status.");
         }
     };
@@ -305,7 +336,7 @@ export default function AdminInquiries() {
 
     const displayData = activeTab === 'questions' ? filteredQuestions : data;
 
-    if (authLoading) return <div className="p-10 text-center">Loading...</div>;
+    if (authLoading || !authorized) return <div className="p-10 text-center">Loading...</div>;
 
     return (
         <div className="p-6 md:p-8 space-y-6 bg-gray-50 min-h-screen">

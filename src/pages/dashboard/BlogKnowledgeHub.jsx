@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { sanitizeExternalUrl } from "@/lib/security";
 import {
   Dialog,
   DialogContent,
@@ -1280,21 +1281,24 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
 
                     {/* Google Doc Link & Feedback Summary */}
                     <div className="pt-2 flex flex-wrap items-center gap-3">
-                      {ticket.doc_link ? (
-                        <a
-                          href={ticket.doc_link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          Open Google Doc
-                        </a>
-                      ) : (
-                        <span className="text-xs text-gray-400 italic">
-                          No Google Doc link attached
-                        </span>
-                      )}
+                      {(() => {
+                        const safeDocLink = sanitizeExternalUrl(ticket.doc_link);
+                        return safeDocLink ? (
+                          <a
+                            href={safeDocLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Open Google Doc
+                          </a>
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">
+                            No Google Doc link attached
+                          </span>
+                        );
+                      })()}
 
                       {feedback && (
                         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200">

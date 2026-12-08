@@ -1,11 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { validateUploadFile } from "@/lib/security";
 import {
   Calendar, User, Phone, Mail, MapPin, ArrowLeft, Clock,
   CheckCircle, Upload, Shield, Award, AlertCircle, Sparkles, ZoomIn, X, Download
 } from "lucide-react";
 import { downloadICS } from "../lib/ics";
+
+const IMAGE_UPLOAD_RULES = {
+  allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+  allowedExtensions: ["jpg", "jpeg", "png", "webp"],
+  maxBytes: 6 * 1024 * 1024,
+};
 
 export default function VeerVanshajRegistrationPage({ project }) {
   const navigate = useNavigate();
@@ -56,6 +63,12 @@ export default function VeerVanshajRegistrationPage({ project }) {
       return;
     }
 
+    const validation = validateUploadFile(paymentScreenshot, IMAGE_UPLOAD_RULES);
+    if (!validation.valid) {
+      alert(validation.error);
+      return;
+    }
+
     if (form.is_vihar_sevika === "Yes") {
       if (!form.vihar_seva_head_name.trim() || !form.vihar_seva_head_contact.trim()) {
         alert("Please provide your Vihar group captain's name and contact number.");
@@ -68,13 +81,13 @@ export default function VeerVanshajRegistrationPage({ project }) {
     try {
       // 1. Upload Payment Screenshot to Storage (project-gallery / event-payments)
       let finalPaymentImageUrl = null;
-      const fileExt = paymentScreenshot.name.split('.').pop();
+      const fileExt = paymentScreenshot.name.split('.').pop().toLowerCase();
       const fileName = `veer-vanshaj-${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
       const filePath = `event-payments/${fileName}`;
 
       const { error: uploadError } = await supabase.storage
         .from('project-gallery')
-        .upload(filePath, paymentScreenshot);
+        .upload(filePath, paymentScreenshot, { contentType: paymentScreenshot.type });
 
       if (uploadError) throw uploadError;
 
@@ -665,11 +678,23 @@ export default function VeerVanshajRegistrationPage({ project }) {
                     id="payment-screenshot-upload"
                     type="file"
                     required
-                    accept="image/*"
-                    onChange={e => setPaymentScreenshot(e.target.files[0])}
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={e => {
+                      const file = e.target.files?.[0] || null;
+                      if (file) {
+                        const validation = validateUploadFile(file, IMAGE_UPLOAD_RULES);
+                        if (!validation.valid) {
+                          alert(validation.error);
+                          e.target.value = "";
+                          setPaymentScreenshot(null);
+                          return;
+                        }
+                      }
+                      setPaymentScreenshot(file);
+                    }}
                     className="block w-full text-sm text-gray-600 file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#ae2b2b]/10 file:text-[#ae2b2b] hover:file:bg-[#ae2b2b]/20 file:cursor-pointer file:shadow-sm cursor-pointer border border-gray-200 rounded-xl p-2 bg-gray-50"
                   />
-                  <p className="text-xs text-gray-400 mt-1">PNG, JPG, JPEG formats up to 5MB</p>
+                  <p className="text-xs text-gray-400 mt-1">PNG, JPG, JPEG, WEBP formats up to 6MB</p>
                 </div>
               </div>
 

@@ -8,6 +8,13 @@ import {
 import AdminRevaSessions from './admin/AdminRevaSessions';
 import AdminKivaSessions from './admin/AdminKivaSessions';
 import { useAuth } from '../context/AuthContext';
+import { validateUploadFile } from '@/lib/security';
+
+const IMAGE_UPLOAD_RULES = {
+    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
+    maxBytes: 6 * 1024 * 1024,
+};
 
 const AdminEditProject = () => {
     const navigate = useNavigate();
@@ -218,11 +225,16 @@ const AdminEditProject = () => {
     };
 
     const handleFileChange = (e) => {
-        const file = e.target.files[0];
-        if (file) {
-            setBannerFile(file);
-            setBannerPreview(URL.createObjectURL(file));
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const validation = validateUploadFile(file, IMAGE_UPLOAD_RULES);
+        if (!validation.valid) {
+            alert(validation.error);
+            e.target.value = '';
+            return;
         }
+        setBannerFile(file);
+        setBannerPreview(URL.createObjectURL(file));
     };
 
     const toggleVolunteerSelection = (id) => {
@@ -273,15 +285,23 @@ const AdminEditProject = () => {
     }
 
     const handleAddPhotos = async (e) => {
-        const files = Array.from(e.target.files);
+        const files = Array.from(e.target.files || []);
         if (files.length === 0) return;
+        for (const file of files) {
+            const validation = validateUploadFile(file, IMAGE_UPLOAD_RULES);
+            if (!validation.valid) {
+                alert(`${file.name}: ${validation.error}`);
+                e.target.value = '';
+                return;
+            }
+        }
         setLoading(true);
         try {
             const newPhotos = [];
             for (const file of files) {
-                const fileExt = file.name.split('.').pop();
+                const fileExt = file.name.split('.').pop().toLowerCase();
                 const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-                const { error: uploadError } = await supabase.storage.from('project-gallery').upload(fileName, file, { upsert: false });
+                const { error: uploadError } = await supabase.storage.from('project-gallery').upload(fileName, file, { upsert: false, contentType: file.type });
                 if (uploadError) throw uploadError;
 
                 const { data: { publicUrl } } = supabase.storage.from('project-gallery').getPublicUrl(fileName);
@@ -397,13 +417,19 @@ const AdminEditProject = () => {
 
             // 1. Upload New Image if selected
             if (bannerFile) {
-                const fileExt = bannerFile.name.split('.').pop();
-                const fileName = `${Math.random()}.${fileExt}`;
+                const validation = validateUploadFile(bannerFile, IMAGE_UPLOAD_RULES);
+                if (!validation.valid) {
+                    alert(validation.error);
+                    setLoading(false);
+                    return;
+                }
+                const fileExt = bannerFile.name.split('.').pop().toLowerCase();
+                const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
                 const filePath = `${fileName}`;
 
                 const { error: uploadError } = await supabase.storage
                     .from('project-banners')
-                    .upload(filePath, bannerFile);
+                    .upload(filePath, bannerFile, { contentType: bannerFile.type });
 
                 if (uploadError) throw uploadError;
 
@@ -687,7 +713,7 @@ const AdminEditProject = () => {
                                                     <div className="flex text-sm text-gray-600">
                                                         <label className="relative cursor-pointer bg-white rounded-md font-medium text-amber-600 hover:text-amber-500 focus-within:outline-none">
                                                             <span>Upload a file</span>
-                                                            <input type="file" className="sr-only" accept="image/*" onChange={handleFileChange} />
+                                                            <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
                                                         </label>
                                                         <p className="pl-1">or drag and drop</p>
                                                     </div>
@@ -698,7 +724,7 @@ const AdminEditProject = () => {
                                             <input
                                                 type="file"
                                                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                                accept="image/*"
+                                                accept="image/jpeg,image/png,image/webp"
                                                 onChange={handleFileChange}
                                             />
                                         )}
@@ -877,7 +903,7 @@ const AdminEditProject = () => {
                                 <label className="w-full h-32 flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-md cursor-pointer hover:bg-gray-50 text-gray-500 hover:text-amber-600 transition">
                                     <Upload className="w-6 h-6 mb-2" />
                                     <span className="text-xs font-semibold">Add Photos</span>
-                                    <input type="file" multiple className="hidden" accept="image/*" onChange={handleAddPhotos} />
+                                    <input type="file" multiple className="hidden" accept="image/jpeg,image/png,image/webp" onChange={handleAddPhotos} />
                                 </label>
                             </div>
                         </div>
@@ -993,7 +1019,7 @@ const AdminEditProject = () => {
                                             </div>
                                             {r.payment_screenshot_url && (
                                                 <div className="w-full sm:w-24 shrink-0">
-                                                    <a href={r.payment_screenshot_url} target="_blank" rel="noreferrer" className="block w-full text-center">
+                                                    <a href={r.payment_screenshot_url} target="_blank" rel="noopener noreferrer" className="block w-full text-center">
                                                         <img src={r.payment_screenshot_url} alt="Payment" className="w-24 h-24 object-cover rounded-md border shadow-sm mb-1 hover:opacity-80" />
                                                         <span className="text-[10px] font-bold text-amber-600 underline">View Payment</span>
                                                     </a>

@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import { isAuthorizedAdmin } from '../components/auth/RouteGuards';
+import { validateUploadFile, getSafeErrorMessage } from '../lib/security';
 import * as XLSX from 'xlsx';
 import {
     BookOpen,
@@ -23,6 +26,8 @@ import { Button } from '../components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../components/ui/card';
 
 export default function LibraryPage() {
+    const { user, loading: authLoading } = useAuth();
+    const [session, setSession] = useState(null);
     const [activeTab, setActiveTab] = useState('dashboard');
 
     // Core Data States
@@ -62,6 +67,36 @@ export default function LibraryPage() {
         loadAllData();
     }, []);
 
+    useEffect(() => {
+        let isMounted = true;
+        supabase.auth.getSession().then(({ data: { session: activeSession } }) => {
+            if (isMounted) setSession(activeSession || null);
+        }).catch(() => {
+            if (isMounted) setSession(null);
+        });
+
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, activeSession) => {
+            if (isMounted) setSession(activeSession || null);
+        });
+
+        return () => {
+            isMounted = false;
+            subscription?.unsubscribe();
+        };
+    }, []);
+
+    const canManageLibrary = Boolean(session?.user) && (isAuthorizedAdmin(session, user) || Boolean(user?.id));
+
+    const ensureLibraryWriteAccess = async () => {
+        const { data: { session: liveSession } } = await supabase.auth.getSession();
+        const allowed = Boolean(liveSession?.user) && (isAuthorizedAdmin(liveSession, user) || Boolean(user?.id));
+        if (!allowed) {
+            alert("Please sign in as an authorized volunteer or admin to manage library records.");
+            return false;
+        }
+        return true;
+    };
+
     const loadAllData = async () => {
         setLoading(true);
         try {
@@ -100,7 +135,7 @@ export default function LibraryPage() {
             setAssignments(aData || []);
 
         } catch (err) {
-            console.error("Error loading library data:", err);
+            console.error("Error loading library data:", getSafeErrorMessage(err));
         } finally {
             setLoading(false);
         }
@@ -109,6 +144,7 @@ export default function LibraryPage() {
     // --- Book Operations ---
     const handleAddBook = async (e) => {
         e.preventDefault();
+        if (!(await ensureLibraryWriteAccess())) return;
         if (!newBook.book_no || !newBook.book_name) return;
 
         try {
@@ -123,12 +159,13 @@ export default function LibraryPage() {
             setShowAddBook(false);
             loadAllData();
         } catch (err) {
-            console.error("Error adding book:", err);
+            console.error("Error adding book:", getSafeErrorMessage(err));
             alert("Failed to add book. Ensure Book No. is unique.");
         }
     };
 
     const handleDeleteBook = async (id) => {
+        if (!(await ensureLibraryWriteAccess())) return;
         if (!window.confirm("Are you sure you want to delete this book?")) return;
         try {
             const { error } = await supabase
@@ -138,13 +175,14 @@ export default function LibraryPage() {
             if (error) throw error;
             loadAllData();
         } catch (err) {
-            console.error("Error deleting book:", err);
+            console.error("Error deleting book:", getSafeErrorMessage(err));
         }
     };
 
     // --- Assignment Operations ---
     const handleAddAssignment = async (e) => {
         e.preventDefault();
+        if (!(await ensureLibraryWriteAccess())) return;
         if (!newAssignment.pathshala_id || !newAssignment.set_no || !newAssignment.date_of_issue || !newAssignment.date_of_renewal) {
             alert("Please fill all required assignment fields.");
             return;
@@ -167,12 +205,13 @@ export default function LibraryPage() {
             setShowAddAssign(false);
             loadAllData();
         } catch (err) {
-            console.error("Error assigning set:", err);
+            console.error("Error assigning set:", getSafeErrorMessage(err));
             alert("Failed to assign set. Please try again.");
         }
     };
 
     const handleDeleteAssignment = async (id) => {
+        if (!(await ensureLibraryWriteAccess())) return;
         if (!window.confirm("Are you sure you want to remove this assignment?")) return;
         try {
             const { error } = await supabase
@@ -182,7 +221,7 @@ export default function LibraryPage() {
             if (error) throw error;
             loadAllData();
         } catch (err) {
-            console.error("Error deleting assignment:", err);
+            console.error("Error deleting assignment:", getSafeErrorMessage(err));
         }
     };
 
@@ -203,9 +242,25 @@ export default function LibraryPage() {
         XLSX.writeFile(wb, `Books_Inventory_${new Date().toISOString().split('T')[0]}.xlsx`);
     };
 
-    const handleImportExcel = (e) => {
+    const handleImportExcel = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
+
+        if (!(await ensureLibraryWriteAccess())) {
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+
+        const validation = validateUploadFile(file, {
+            allowedMimeTypes: [],
+            allowedExtensions: ['xlsx', 'xls'],
+            maxBytes: 6 * 1024 * 1024
+        });
+        if (!validation.valid) {
+            alert(validation.error);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
 
         const reader = new FileReader();
         reader.onload = async (evt) => {
@@ -238,7 +293,7 @@ export default function LibraryPage() {
                 alert(`Successfully imported ${booksToInsert.length} books!`);
                 loadAllData();
             } catch (err) {
-                console.error("Excel import error:", err);
+                console.error("Excel import error:", getSafeErrorMessage(err));
                 alert("Failed to import Excel data. Verify columns and check for unique Book Numbers.");
             }
         };
@@ -370,7 +425,7 @@ export default function LibraryPage() {
                     </div>
                     <div className="flex gap-3">
                         <Button
-                            onClick={() => window.open('/library-registration', '_blank')}
+                            onClick={() => window.open('/library-registration', '_blank', 'noopener,noreferrer')}
                             className="bg-amber-500 hover:bg-amber-600 text-white font-bold border-0 h-11 px-5 shadow-lg"
                         >
                             <Building className="mr-2 h-4 w-4" /> Register New Pathshala
@@ -596,28 +651,38 @@ export default function LibraryPage() {
                                     <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Export Excel
                                 </Button>
 
-                                <label className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 h-9 rounded-lg cursor-pointer transition-colors shadow">
-                                    <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Import Excel
-                                    <input
-                                        type="file"
-                                        ref={fileInputRef}
-                                        accept=".xlsx, .xls"
-                                        onChange={handleImportExcel}
-                                        className="hidden"
-                                    />
-                                </label>
+                                {canManageLibrary && (
+                                    <>
+                                        <label className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 h-9 rounded-lg cursor-pointer transition-colors shadow">
+                                            <FileSpreadsheet className="mr-1.5 h-4 w-4" /> Import Excel
+                                            <input
+                                                type="file"
+                                                ref={fileInputRef}
+                                                accept=".xlsx, .xls"
+                                                onChange={handleImportExcel}
+                                                className="hidden"
+                                            />
+                                        </label>
 
-                                <Button
-                                    onClick={() => setShowAddBook(true)}
-                                    className="bg-[#ae2b2b] hover:bg-[#8f1f1f] text-white font-bold h-9 text-xs"
-                                >
-                                    <Plus className="mr-1.5 h-4 w-4" /> Add Book
-                                </Button>
+                                        <Button
+                                            onClick={() => setShowAddBook(true)}
+                                            className="bg-[#ae2b2b] hover:bg-[#8f1f1f] text-white font-bold h-9 text-xs"
+                                        >
+                                            <Plus className="mr-1.5 h-4 w-4" /> Add Book
+                                        </Button>
+                                    </>
+                                )}
                             </div>
                         </div>
 
+                        {!authLoading && !canManageLibrary && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-800">
+                                Read-only catalog view. Sign in as a volunteer or admin to add, import, or delete books.
+                            </div>
+                        )}
+
                         {/* Add Book Dialog Overlay */}
-                        {showAddBook && (
+                        {canManageLibrary && showAddBook && (
                             <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
                                 <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
                                     <h3 className="text-xl font-bold text-gray-900 font-serif mb-4 pb-2 border-b">Add New Book</h3>
@@ -702,7 +767,7 @@ export default function LibraryPage() {
                                             <th className="p-4">Publisher</th>
                                             <th className="p-4">Language</th>
                                             <th className="p-4">Set No.</th>
-                                            <th className="p-4 text-right no-print">Actions</th>
+                                            {canManageLibrary && <th className="p-4 text-right no-print">Actions</th>}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100">
@@ -720,20 +785,22 @@ export default function LibraryPage() {
                                                         <span className="text-gray-400 text-xs italic">Unassigned</span>
                                                     )}
                                                 </td>
-                                                <td className="p-4 text-right no-print">
-                                                    <button
-                                                        onClick={() => handleDeleteBook(b.id)}
-                                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
-                                                        title="Delete Book"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </button>
-                                                </td>
+                                                {canManageLibrary && (
+                                                    <td className="p-4 text-right no-print">
+                                                        <button
+                                                            onClick={() => handleDeleteBook(b.id)}
+                                                            className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
+                                                            title="Delete Book"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </button>
+                                                    </td>
+                                                )}
                                             </tr>
                                         ))}
                                         {getFilteredBooks().length === 0 && (
                                             <tr>
-                                                <td colSpan="7" className="text-center py-10 text-gray-500">No books found in inventory.</td>
+                                                <td colSpan={canManageLibrary ? "7" : "6"} className="text-center py-10 text-gray-500">No books found in inventory.</td>
                                             </tr>
                                         )}
                                     </tbody>
@@ -791,17 +858,25 @@ export default function LibraryPage() {
                                 >
                                     <Printer className="mr-1.5 h-4 w-4" /> Print Report
                                 </Button>
-                                <Button
-                                    onClick={() => setShowAddAssign(true)}
-                                    className="bg-[#ae2b2b] hover:bg-[#8f1f1f] text-white font-bold h-9 text-xs"
-                                >
-                                    <Plus className="mr-1.5 h-4 w-4" /> Assign New Set
-                                </Button>
+                                {canManageLibrary && (
+                                    <Button
+                                        onClick={() => setShowAddAssign(true)}
+                                        className="bg-[#ae2b2b] hover:bg-[#8f1f1f] text-white font-bold h-9 text-xs"
+                                    >
+                                        <Plus className="mr-1.5 h-4 w-4" /> Assign New Set
+                                    </Button>
+                                )}
                             </div>
                         </div>
 
+                        {!authLoading && !canManageLibrary && (
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-800">
+                                Read-only assignments view. Sign in as a volunteer or admin to assign or remove book sets.
+                            </div>
+                        )}
+
                         {/* Assign Set Modal */}
-                        {showAddAssign && (
+                        {canManageLibrary && showAddAssign && (
                             <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
                                 <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl relative">
                                     <h3 className="text-xl font-bold text-gray-900 font-serif mb-4 pb-2 border-b">Assign Set to Pathshala</h3>
@@ -902,7 +977,7 @@ export default function LibraryPage() {
                                             <th className="p-4">Set No.</th>
                                             <th className="p-4">Date of Issue</th>
                                             <th className="p-4">Date of Renewal</th>
-                                            <th className="p-4 text-right no-print">Actions</th>
+                                            {canManageLibrary && <th className="p-4 text-right no-print">Actions</th>}
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-100">
@@ -919,20 +994,22 @@ export default function LibraryPage() {
                                                 <td className="p-4 font-mono text-gray-900 font-medium">
                                                     {new Date(a.date_of_renewal).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                                                 </td>
-                                                <td className="p-4 text-right no-print">
-                                                    <button
-                                                        onClick={() => handleDeleteAssignment(a.id)}
-                                                        className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
-                                                        title="Remove Assignment"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </button>
-                                                </td>
+                                                {canManageLibrary && (
+                                                    <td className="p-4 text-right no-print">
+                                                        <button
+                                                            onClick={() => handleDeleteAssignment(a.id)}
+                                                            className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1.5 rounded transition-colors"
+                                                            title="Remove Assignment"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </button>
+                                                    </td>
+                                                )}
                                             </tr>
                                         ))}
                                         {getFilteredAssignments().length === 0 && (
                                             <tr>
-                                                <td colSpan="6" className="text-center py-10 text-gray-500">No book set assignments match current filters.</td>
+                                                <td colSpan={canManageLibrary ? "6" : "5"} className="text-center py-10 text-gray-500">No book set assignments match current filters.</td>
                                             </tr>
                                         )}
                                     </tbody>

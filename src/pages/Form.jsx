@@ -1,5 +1,6 @@
-import React, {useEffect, useState} from "react";
-import {useNavigate, useSearchParams} from "react-router";
+import React, { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { sanitizeExternalUrl } from "@/lib/security";
 
 export default function Form() {
   const navigate = useNavigate();
@@ -10,10 +11,10 @@ export default function Form() {
     const redirectUrl = searchParams.get('formLink');
 
     if (redirectUrl) {
-      const decodedUrl = decodeURIComponent(redirectUrl);
+      const safeUrl = sanitizeExternalUrl(decodeURIComponent(redirectUrl));
 
-      if (decodedUrl) {
-        setForm(decodedUrl);
+      if (safeUrl) {
+        setForm(safeUrl);
         return;
       }
     }

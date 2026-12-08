@@ -29,6 +29,7 @@ import {
   decodeQuestionToken,
   getQuestionThreadUrl
 } from "@/lib/questionUtils";
+import { sanitizePostgrestToken } from "@/lib/security";
 
 export default function AskQuestionPage() {
   const { token: routeToken } = useParams();
@@ -83,7 +84,12 @@ export default function AskQuestionPage() {
     setLoadingThread(true);
     setThreadError("");
     try {
-      const cleanToken = (token || "").trim();
+      const cleanToken = sanitizePostgrestToken(token);
+      if (!cleanToken) {
+        setThreadError("Conversation thread not found. The link might be invalid or expired.");
+        setThreadData(null);
+        return;
+      }
       const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanToken);
       const decodedTicketNo = decodeQuestionToken(cleanToken);
 
