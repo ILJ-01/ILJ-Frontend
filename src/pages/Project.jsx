@@ -1,10 +1,10 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useNavigate } from "react-router";
-import projects from "../data/projects-full.json";
-import LoadingSpinner from "./LoadingSpinner.jsx";
-import { supabase } from "../lib/supabase";
-import { useAuth } from "../context/AuthContext";
+import projects from "@/data/projects-full.json";
+import LoadingSpinner from "@/components/LoadingSpinner.jsx";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/context/AuthContext";
 import {
   User,
   Phone,
@@ -37,9 +37,9 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import Autoplay from "embla-carousel-autoplay";
-import Instagram from "./Instagram";
-import KivaRegForm from "./KivaRegForm";
-import ProjectFeedbackSection from "./ProjectFeedbackSection";
+import Instagram from "@/components/Instagram";
+import KivaRegForm from "@/components/KivaRegForm";
+import ProjectFeedbackSection from "@/components/ProjectFeedbackSection";
 
 const projectThumbs = import.meta.glob(
   "../assets/projects/*.{png,jpg,jpeg,webp}",
@@ -66,16 +66,6 @@ const getGalleryImages = (projectId) => {
 
 const SHIBIR_SESSIONS = [
   "17th Oct: Overcoming Fear Session",
-];
-
-const JAINIFIC_SESSIONS = [
-  "Jainific 3.0 Malad - 1st November 2026",
-  "Exhibit: Rebirth (Second Adhyay)",
-  "Exhibit: Tripadi (Fifth Adhyay)",
-  "Exhibit: Aura & Leshya (34th Adhyay)",
-  "Exhibit: Psychology of emotions (32nd Adhyay)",
-  "Exhibit: Theory of evolution (Second Adhyay)",
-  "General Exhibition Feedback",
 ];
 
 export default function Project() {
@@ -129,17 +119,6 @@ export default function Project() {
     age: "",
     city: "",
   });
-
-  const [eventForm, setEventForm] = useState({
-    full_name: "",
-    whatsapp_number: "",
-    age: "",
-    address: "",
-    sangh_name: "",
-  });
-  const [eventPaymentImage, setEventPaymentImage] = useState(null);
-  const [isEventSubmitting, setIsEventSubmitting] = useState(false);
-  const [isEventFormOpen, setIsEventFormOpen] = useState(false);
 
   const ratingLabels = ["Poor", "Fair", "Good", "Very good", "Excellent"];
 
@@ -425,57 +404,6 @@ export default function Project() {
     }
   };
 
-  const handleEventFormSubmit = async (e) => {
-    e.preventDefault();
-    setIsEventSubmitting(true);
-    let payment_url = "";
-
-    try {
-      if (eventPaymentImage) {
-        const fileExt = eventPaymentImage.name.split(".").pop();
-        const fileName = `${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from("event-payments")
-          .upload(fileName, eventPaymentImage);
-
-        if (uploadError) throw uploadError;
-
-        const {
-          data: { publicUrl },
-        } = supabase.storage.from("event-payments").getPublicUrl(fileName);
-
-        payment_url = publicUrl;
-      }
-
-      const { error } = await supabase.from("event_registrations").insert({
-        project_id: project.id,
-        payment_screenshot_url: payment_url,
-        ...eventForm,
-      });
-      if (error) throw error;
-
-      alert("Registration submitted successfully!");
-      setEventForm({
-        full_name: "",
-        whatsapp_number: "",
-        age: "",
-        address: "",
-        sangh_name: "",
-      });
-      setEventPaymentImage(null);
-
-      // Clear file input manually if needed (optional)
-      const fileInput = document.getElementById("event-payment-upload");
-      if (fileInput) fileInput.value = "";
-    } catch (error) {
-      console.error("Event Registration Error:", error);
-      alert("Failed to submit registration.");
-    } finally {
-      setIsEventSubmitting(false);
-    }
-  };
-
   if (loading) return <LoadingSpinner />;
   if (!project) return <div className="p-10 text-center">Pod not found</div>;
 
@@ -516,6 +444,7 @@ export default function Project() {
                 <Link
                   to={`/form?formLink=${encodeURIComponent(project.link)}`}
                   target="_blank"
+                  rel="noopener noreferrer"
                 >
                   <Button className="bg-[#ae2b2b] hover:bg-[#912323]">
                     Open Form / Link
@@ -526,6 +455,7 @@ export default function Project() {
                 <Link
                   to={`/form?formLink=${encodeURIComponent(project.feedback)}`}
                   target="_blank"
+                  rel="noopener noreferrer"
                 >
                   <Button
                     variant="outline"

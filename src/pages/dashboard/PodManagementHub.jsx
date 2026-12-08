@@ -39,7 +39,6 @@ const PodManagementHub = () => {
     const [pendingIdeas, setPendingIdeas] = useState([]);
     const [historyIdeas, setHistoryIdeas] = useState([]);
     const [allVolunteers, setAllVolunteers] = useState([]);
-    const [postedOpportunities, setPostedOpportunities] = useState([]);
     
     // Loaders
     const [loadingProjects, setLoadingProjects] = useState(true);
@@ -57,12 +56,6 @@ const PodManagementHub = () => {
     const [selectedTaskForFeedback, setSelectedTaskForFeedback] = useState(null);
     const [editingProject, setEditingProject] = useState(null);
     const [toastMessage, setToastMessage] = useState('');
-    const [showCreateOppModal, setShowCreateOppModal] = useState(false);
-    const [oppForm, setOppForm] = useState({
-        title: "",
-        description: "",
-        deadline: ""
-    });
     
     // Status indicators
     const [isUpdating, setIsUpdating] = useState({ state: false, id: null });
@@ -248,24 +241,7 @@ const PodManagementHub = () => {
             setPendingIdeas((ideasData || []).filter(i => i.status === 'pending'));
             setHistoryIdeas((ideasData || []).filter(i => ['approved', 'reviewed', 'rejected'].includes(i.status)));
 
-            // 5. Posted Opportunities
-            const { data: oppsData, error: oppsError } = await supabase
-                .from('announcements')
-                .select(`
-                    *,
-                    interests:announcement_interests(
-                        volunteer:volunteers(id, first_name, last_name, ilj_id, email, mobile_number)
-                    ),
-                    project:projects(title)
-                `)
-                .eq('project_id', projId)
-                .eq('type', 'task_opportunity')
-                .order('created_at', { ascending: false });
-
-            if (oppsError) throw oppsError;
-            setPostedOpportunities(oppsData || []);
-
-            // 6. Fetch all volunteers for onboarding / task assign searches
+            // 5. Fetch all volunteers for onboarding / task assign searches
             const { data: volData, error: volError } = await supabase
                 .from('volunteers')
                 .select('id, first_name, last_name, ilj_id, email')
@@ -638,52 +614,6 @@ const PodManagementHub = () => {
         } catch (error) {
             console.error("Project Update Error:", error);
             alert("Failed to update project.");
-        }
-    };
-
-    const handleDeleteOpportunity = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this opportunity?")) return;
-        try {
-            const { error } = await supabase.from('announcements').delete().eq('id', id);
-            if (error) throw error;
-            setPostedOpportunities(prev => prev.filter(o => o.id !== id));
-            setToastMessage("Opportunity deleted!");
-            setTimeout(() => setToastMessage(''), 3000);
-        } catch (error) {
-            console.error("Delete Opportunity Error:", error);
-            alert("Failed to delete opportunity.");
-        }
-    };
-
-    const handlePostOpportunity = async (e) => {
-        e.preventDefault();
-        if (!oppForm.title.trim() || !oppForm.description.trim()) {
-            alert("Please fill in title and description.");
-            return;
-        }
-        setCreatingTask(true);
-        try {
-            const { error } = await supabase.from('announcements').insert({
-                title: oppForm.title.trim(),
-                message: oppForm.description.trim(),
-                project_id: selectedProjectId,
-                created_by: user.id,
-                type: 'task_opportunity',
-                deadline: oppForm.deadline || null
-            });
-
-            if (error) throw error;
-
-            setToastMessage("Opportunity posted successfully!");
-            setTimeout(() => setToastMessage(''), 3000);
-            setShowCreateOppModal(false);
-            setOppForm({ title: "", description: "", deadline: "" });
-            fetchProjectData(selectedProjectId);
-        } catch (error) {
-            console.error("Post Opportunity Error:", error);
-            alert("Failed to post opportunity: " + error.message);
-        } finally {
-            setCreatingTask(false);
         }
     };
 
@@ -1264,7 +1194,7 @@ const PodManagementHub = () => {
                                                     <a href={`mailto:${volunteer.email}`} className="flex items-center gap-2 hover:text-[#ae2b2b] hover:underline">
                                                         <Mail className="h-3.5 w-3.5 text-gray-400" />{volunteer.email || 'N/A'}
                                                     </a>
-                                                    <a href={`https://wa.me/${volunteer.mobile_number?.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 hover:text-[#ae2b2b] hover:underline">
+                                                    <a href={`https://wa.me/${volunteer.mobile_number?.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-[#ae2b2b] hover:underline">
                                                         <Phone className="h-3.5 w-3.5 text-gray-400" />{volunteer.mobile_number || 'N/A'}
                                                     </a>
                                                     <span className="flex items-center gap-2">
@@ -1830,89 +1760,6 @@ const PodManagementHub = () => {
                         )}
                     </button>
                 </form>
-            </div>
-        );
-    };
-
-    const renderOpportunitiesTab = () => {
-        return (
-            <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm animate-in fade-in duration-300 space-y-6">
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-4">
-                    <div>
-                        <h3 className="font-bold text-gray-900 font-serif text-lg">Posted Opportunities</h3>
-                        <p className="text-xs text-gray-500 mt-1">These tasks are visible to all volunteers in the Announcements section of their dashboards.</p>
-                    </div>
-                    <button
-                        onClick={() => setShowCreateOppModal(true)}
-                        className="flex items-center justify-center gap-2 bg-[#ae2b2b] text-white px-4 py-2.5 rounded-xl hover:bg-[#8b1e1e] transition-all shadow-md font-bold text-xs"
-                    >
-                        <Plus className="h-4 w-4" /> Post Opportunity
-                    </button>
-                </div>
-
-                <div className="space-y-4">
-                    {postedOpportunities.map(opp => (
-                        <div key={opp.id} className="border border-gray-200 rounded-xl p-4 hover:shadow-sm transition-shadow">
-                            <div className="flex justify-between items-start mb-2">
-                                <div>
-                                    <h4 className="font-bold text-sm text-gray-900">{opp.title}</h4>
-                                    <p className="text-[10px] text-gray-500 font-mono mt-0.5">Posted: {new Date(opp.created_at).toLocaleDateString()}</p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    {opp.deadline && (
-                                        <span className="text-[10px] bg-red-50 text-[#ae2b2b] px-2.5 py-0.5 rounded-full font-bold border border-[#ae2b2b]/15 font-mono">
-                                            Deadline: {new Date(opp.deadline).toLocaleDateString()}
-                                        </span>
-                                    )}
-                                    <button
-                                        onClick={() => handleDeleteOpportunity(opp.id)}
-                                        className="text-gray-400 hover:text-[#ae2b2b] p-1 transition-colors"
-                                        title="Delete Opportunity"
-                                    >
-                                        <X className="h-4 w-4" />
-                                    </button>
-                                </div>
-                            </div>
-                            <p className="text-gray-700 text-xs mb-4 bg-gray-50 p-3 rounded-lg leading-relaxed border border-gray-100 italic">"{opp.message}"</p>
-
-                            <div className="border-t border-gray-100 pt-3">
-                                <h5 className="font-semibold text-xs text-gray-800 mb-3 flex items-center gap-1.5">
-                                    <Users className="h-4 w-4 text-[#ae2b2b]" />
-                                    Interested Volunteers ({opp.interests?.length || 0})
-                                </h5>
-                                {(!opp.interests || opp.interests.length === 0) ? (
-                                    <p className="text-xs text-gray-400 italic">No volunteers have shown interest yet.</p>
-                                ) : (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                        {opp.interests.map(interest => {
-                                            if (!interest || !interest.volunteer) return null;
-                                            return (
-                                                <div key={interest.volunteer.id} className="flex justify-between items-center p-2.5 bg-gray-50 rounded border border-gray-100 text-xs transition-shadow hover:shadow-sm">
-                                                    <div className="flex items-center gap-2.5">
-                                                        <div className="w-8 h-8 rounded-full bg-[#ae2b2b]/10 text-[#ae2b2b] flex items-center justify-center font-bold text-xs">
-                                                            {interest.volunteer.first_name?.[0]}
-                                                        </div>
-                                                        <div>
-                                                            <p className="font-semibold text-gray-900">{interest.volunteer.first_name} {interest.volunteer.last_name}</p>
-                                                            <p className="text-[10px] text-gray-500 font-mono mt-0.5">{interest.volunteer.ilj_id}</p>
-                                                            {interest.volunteer.mobile_number && <p className="text-[10px] text-gray-400 font-medium mt-0.5">📞 {interest.volunteer.mobile_number}</p>}
-                                                        </div>
-                                                    </div>
-                                                    <div className="flex flex-col items-end gap-1">
-                                                        <a href={`mailto:${interest.volunteer.email}`} className="text-[10px] text-blue-600 hover:underline">{interest.volunteer.email}</a>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                    {postedOpportunities.length === 0 && (
-                        <div className="text-center py-8 text-gray-400 text-xs italic">No opportunities posted yet.</div>
-                    )}
-                </div>
             </div>
         );
     };
@@ -2668,7 +2515,7 @@ const PodManagementHub = () => {
                                             <Phone className="h-5 w-5 text-red-400 mt-0.5" />
                                             <div>
                                                 <p className="text-[10px] text-gray-500 font-bold uppercase">Phone</p>
-                                                <a href={`https://wa.me/${selectedVolunteer.mobile_number?.replace(/\D/g, '')}`} target="_blank" rel="noreferrer" className="text-sm font-semibold text-gray-900 hover:text-[#ae2b2b]">{selectedVolunteer.mobile_number}</a>
+                                                <a href={`https://wa.me/${selectedVolunteer.mobile_number?.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-gray-900 hover:text-[#ae2b2b]">{selectedVolunteer.mobile_number}</a>
                                             </div>
                                         </div>
                                     </div>
@@ -2789,91 +2636,6 @@ const PodManagementHub = () => {
                                 <MessageSquare className="h-4 w-4" /> Save Feedback
                             </button>
                         </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Create Opportunity Modal */}
-            {showCreateOppModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
-                        <div className="p-5 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-                            <div className="flex items-center gap-2">
-                                <Briefcase className="h-5 w-5 text-[#ae2b2b]" />
-                                <h3 className="text-base font-bold font-serif text-[#ae2b2b]">Post New Opportunity</h3>
-                            </div>
-                            <button 
-                                onClick={() => {
-                                    setShowCreateOppModal(false);
-                                    setOppForm({ title: "", description: "", deadline: "" });
-                                }} 
-                                className="text-gray-400 hover:text-gray-600 transition-colors p-1 border rounded-lg hover:bg-gray-100"
-                            >
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <form onSubmit={handlePostOpportunity} className="p-6 space-y-4">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Opportunity Title</label>
-                                <input
-                                    type="text"
-                                    className="w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-semibold"
-                                    placeholder="e.g. Content Writer for Social Media"
-                                    value={oppForm.title}
-                                    onChange={e => setOppForm({ ...oppForm, title: e.target.value })}
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Description</label>
-                                <textarea
-                                    className="w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-medium"
-                                    rows="4"
-                                    placeholder="Provide details about the role, expectations, and any requirements..."
-                                    value={oppForm.description}
-                                    onChange={e => setOppForm({ ...oppForm, description: e.target.value })}
-                                    required
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Deadline (Optional)</label>
-                                <input
-                                    type="date"
-                                    className="w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-mono"
-                                    value={oppForm.deadline}
-                                    onChange={e => setOppForm({ ...oppForm, deadline: e.target.value })}
-                                />
-                            </div>
-                            
-                            <div className="pt-2 flex justify-end gap-3 border-t border-gray-100">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowCreateOppModal(false);
-                                        setOppForm({ title: "", description: "", deadline: "" });
-                                    }}
-                                    className="px-5 py-2.5 bg-white border border-gray-200 text-gray-650 hover:bg-gray-50 font-bold rounded-lg transition-colors text-xs"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={creatingTask}
-                                    className={`px-5 py-2.5 rounded-lg font-bold transition-all shadow-md flex items-center justify-center gap-2 text-xs
-                                        ${creatingTask ? 'bg-gray-400 cursor-not-allowed text-gray-100' : 'bg-[#ae2b2b] text-white hover:bg-[#8b1e1e]'}
-                                    `}
-                                >
-                                    {creatingTask ? (
-                                        <>
-                                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                            Posting...
-                                        </>
-                                    ) : (
-                                        'Post Opportunity'
-                                    )}
-                                </button>
-                            </div>
-                        </form>
                     </div>
                 </div>
             )}

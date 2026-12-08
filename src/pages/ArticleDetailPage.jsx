@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/lib/supabase";
+import { sanitizeExternalUrl } from "@/lib/security";
 import fallbackArticles from "@/data/articles.json";
 import {
   ArrowLeft,
@@ -158,12 +159,13 @@ export default function ArticleDetailPage() {
       const imageMatch = trimmed.match(/^!\[(.*?)\]\((.*?)\)$/);
       if (imageMatch) {
         const altText = imageMatch[1];
-        const imageUrl = imageMatch[2];
+        const safeImageUrl = sanitizeExternalUrl(imageMatch[2], { allowRelative: true });
+        if (!safeImageUrl) return null;
         return (
           <figure key={index} className="my-10">
             <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-md bg-white">
               <img
-                src={imageUrl}
+                src={safeImageUrl}
                 alt={altText}
                 className="w-full h-auto object-cover max-h-[600px]"
                 loading="lazy"
@@ -376,15 +378,18 @@ export default function ArticleDetailPage() {
         </div>
 
         {/* Cover Image */}
-        {article.cover_image && (
-          <div className="mb-12 rounded-3xl overflow-hidden shadow-lg border border-gray-200">
-            <img
-              src={article.cover_image}
-              alt={article.title}
-              className="w-full h-auto object-cover max-h-[540px]"
-            />
-          </div>
-        )}
+        {(() => {
+          const safeCoverImage = sanitizeExternalUrl(article.cover_image, { allowRelative: true });
+          return safeCoverImage ? (
+            <div className="mb-12 rounded-3xl overflow-hidden shadow-lg border border-gray-200">
+              <img
+                src={safeCoverImage}
+                alt={article.title}
+                className="w-full h-auto object-cover max-h-[540px]"
+              />
+            </div>
+          ) : null;
+        })()}
 
         {/* Formatted Article Content */}
         <div className="prose prose-lg max-w-none text-gray-800">

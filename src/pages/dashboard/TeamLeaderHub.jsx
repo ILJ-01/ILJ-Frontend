@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { sanitizeExternalUrl } from "@/lib/security";
 import {
     Users, Search, ChevronRight, X, Mail, Phone, MapPin,
     GraduationCap, Heart, Award, User,
@@ -692,7 +693,16 @@ export default function TeamLeaderHub() {
                                 </div>
                                 <div className="space-y-2 text-sm text-gray-600 mb-4">
                                     <div className="flex items-center gap-2"><Calendar className="h-4 w-4" /> {new Date(m.meeting_date).toLocaleString()}</div>
-                                    {m.meeting_link && <div className="flex items-center gap-2"><MapPin className="h-4 w-4" /> <a href={m.meeting_link} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline truncate">{m.meeting_link}</a></div>}
+                                    {(() => {
+                                        const safeMeetingLink = sanitizeExternalUrl(m.meeting_link);
+                                        if (safeMeetingLink) {
+                                            return <div className="flex items-center gap-2"><MapPin className="h-4 w-4" /> <a href={safeMeetingLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline truncate">{m.meeting_link}</a></div>;
+                                        }
+                                        if (m.meeting_link) {
+                                            return <div className="flex items-center gap-2"><MapPin className="h-4 w-4" /> <span className="text-gray-700 truncate">{m.meeting_link}</span></div>;
+                                        }
+                                        return null;
+                                    })()}
                                 </div>
 
                                 <div className="mt-4 pt-4 border-t border-gray-100 flex justify-end">

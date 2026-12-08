@@ -34,18 +34,6 @@ export default function ManagerHub() {
         deadline: ""
     });
 
-    const handleDeleteOpportunity = async (id) => {
-        if (!window.confirm("Are you sure you want to delete this opportunity?")) return;
-        try {
-            const { error } = await supabase.from('announcements').delete().eq('id', id);
-            if (error) throw error;
-            setPostedOpportunities(prev => prev.filter(o => o.id !== id));
-        } catch (error) {
-            console.error("Delete Error:", error);
-            alert("Failed to delete opportunity.");
-        }
-    };
-
     const [volunteerSearch, setVolunteerSearch] = useState("");
     const [showVolList, setShowVolList] = useState(false);
 
@@ -77,7 +65,7 @@ export default function ManagerHub() {
             setProjects([]);
         }
 
-        // ALWAYS fetch general manager data (like volunteers list, opportunities)
+        // ALWAYS fetch general manager data (like volunteers list)
         fetchManagerData();
         setLoading(false);
     }, [user]);
@@ -214,10 +202,8 @@ export default function ManagerHub() {
         }
     };
 
-    const [postedOpportunities, setPostedOpportunities] = useState([]);
-
-    // Assignment Type: 'volunteer', 'team', 'general'
-    const [assignmentType, setAssignmentType] = useState('volunteer');
+    // Assignment Type: 'volunteer', 'team'
+    const [assignmentType] = useState('volunteer');
 
     const fetchManagerData = async () => {
         // Allow fetching if user exists, even if managed_projects is empty (in case we need to fetch other things or if projects are loaded differently)
@@ -277,23 +263,6 @@ export default function ManagerHub() {
 
             if (vError) throw vError;
             setVolunteers(volData || []);
-
-            // 3. Fetch Posted Opportunities
-            const { data: opps, error: oppError } = await supabase
-                .from('announcements')
-                .select(`
-                    *,
-                    interests:announcement_interests(
-                        volunteer:volunteers(id, first_name, last_name, ilj_id, email, mobile_number)
-                    ),
-                    project:projects(title)
-                `)
-                .eq('created_by', user.id)
-                .eq('type', 'task_opportunity')
-                .order('created_at', { ascending: false });
-
-            if (oppError) throw oppError;
-            setPostedOpportunities(opps || []);
 
         } catch (error) {
             console.error("Manager Data Error:", error);
@@ -409,22 +378,7 @@ export default function ManagerHub() {
         try {
             const project = projects.find(p => p.id === taskForm.projectId);
 
-            if (assignmentType === 'general') {
-                // 1. General Opportunity (Announcement)
-                const { error } = await supabase.from('announcements').insert({
-                    title: taskForm.title,
-                    message: taskForm.description, // Mapping description to message
-                    project_id: taskForm.projectId,
-                    created_by: user.id,
-                    type: 'task_opportunity',
-                    deadline: taskForm.deadline || null
-                });
-
-                if (error) throw error;
-                alert("Opportunity posted to announcements!");
-                fetchManagerData(); // Reload opportunities list
-
-            } else if (assignmentType === 'team') {
+            if (assignmentType === 'team') {
                 // 2. Assign to Entire Team
                 // Fetch team members first
                 const { data: teamData, error: teamError } = await supabase
@@ -1319,77 +1273,6 @@ export default function ManagerHub() {
                                 )}
                             </button>
                         </form>
-                    </div>
-                </motion.div>
-            )}
-
-            {/* Opportunities Tab */}
-            {activeTab === "opportunities" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-                    <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-                        <h3 className="font-bold text-gray-900 mb-4">Posted Opportunities</h3>
-                        <p className="text-sm text-gray-500 mb-6">These tasks are visible to all volunteers in the Announcements section. Monitor interest here.</p>
-
-                        <div className="space-y-4">
-                            {postedOpportunities.map(opp => (
-                                <div key={opp.id} className="border rounded-xl p-4 hover:shadow-md transition-shadow">
-                                    <div className="flex justify-between items-start mb-2">
-                                        <div>
-                                            <h4 className="font-bold text-lg text-gray-900">{opp.title}</h4>
-                                            <p className="text-xs text-gray-500">Pod: {opp.project?.title || 'General'} • Posted: {new Date(opp.created_at).toLocaleDateString()}</p>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            {opp.deadline && (
-                                                <span className="text-xs bg-red-50 text-red-600 px-2 py-1 rounded-full font-medium">
-                                                    Deadline: {new Date(opp.deadline).toLocaleDateString()}
-                                                </span>
-                                            )}
-                                            <button
-                                                onClick={() => handleDeleteOpportunity(opp.id)}
-                                                className="text-gray-400 hover:text-red-600 p-1"
-                                                title="Delete Opportunity"
-                                            >
-                                                <X className="h-4 w-4" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                    <p className="text-gray-600 text-sm mb-4 bg-gray-50 p-3 rounded-lg">{opp.message}</p>
-
-                                    <div className="border-t pt-3">
-                                        <h5 className="font-semibold text-sm text-gray-800 mb-3 flex items-center gap-2">
-                                            <Users className="h-4 w-4 text-[#ae2b2b]" />
-                                            Interested Volunteers ({opp.interests?.length || 0})
-                                        </h5>
-                                        {(!opp.interests || opp.interests.length === 0) ? (
-                                            <p className="text-sm text-gray-400 italic">No interest shown yet.</p>
-                                        ) : (
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                {opp.interests.map(interest => (
-                                                    <div key={interest.volunteer.id} className="flex justify-between items-center p-2 bg-gray-50 rounded border border-gray-100">
-                                                        <div className="flex items-center gap-2">
-                                                            <div className="w-8 h-8 rounded-full bg-[#ae2b2b]/10 text-[#ae2b2b] flex items-center justify-center text-xs font-bold">
-                                                                {interest.volunteer.first_name[0]}
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-sm font-medium">{interest.volunteer.first_name} {interest.volunteer.last_name}</p>
-                                                                <p className="text-xs text-gray-500">{interest.volunteer.ilj_id}</p>
-                                                                {interest.volunteer.mobile_number && <p className="text-xs text-gray-400">📞 {interest.volunteer.mobile_number}</p>}
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex flex-col items-end gap-1">
-                                                            <a href={`mailto:${interest.volunteer.email}`} className="text-xs text-blue-600 hover:underline">{interest.volunteer.email}</a>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
-                            {postedOpportunities.length === 0 && (
-                                <div className="text-center py-8 text-gray-400">No opportunities posted yet.</div>
-                            )}
-                        </div>
                     </div>
                 </motion.div>
             )}

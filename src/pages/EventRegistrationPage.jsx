@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
+import { validateUploadFile } from "@/lib/security";
 import { Calendar, User, Users, Phone, Mail, MapPin, Upload, ArrowLeft } from "lucide-react";
 import { downloadICS } from "../lib/ics";
 import ReflectRegistrationPage from "./ReflectRegistrationPage";
@@ -8,6 +9,11 @@ import VeerVanshajRegistrationPage from "./VeerVanshajRegistrationPage";
 import { useAuth } from "../context/AuthContext";
 
 export default function EventRegistrationPage() {
+    const IMAGE_UPLOAD_RULES = {
+        allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
+        allowedExtensions: ["jpg", "jpeg", "png", "webp"],
+        maxBytes: 6 * 1024 * 1024,
+    };
     const { id } = useParams();
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -92,13 +98,19 @@ export default function EventRegistrationPage() {
 
             // Upload Payment Image if provided
             if (eventPaymentImage) {
-                const fileExt = eventPaymentImage.name.split('.').pop();
+                const paymentValidation = validateUploadFile(eventPaymentImage, IMAGE_UPLOAD_RULES);
+                if (!paymentValidation.valid) {
+                    alert(paymentValidation.error);
+                    setIsEventSubmitting(false);
+                    return;
+                }
+                const fileExt = eventPaymentImage.name.split('.').pop().toLowerCase();
                 const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
                 const filePath = `event-payments/${fileName}`;
 
                 const { error: uploadError } = await supabase.storage
                     .from('project-gallery') // Adjust bucket if needed
-                    .upload(filePath, eventPaymentImage);
+                    .upload(filePath, eventPaymentImage, { contentType: eventPaymentImage.type });
 
                 if (uploadError) throw uploadError;
 
@@ -111,9 +123,17 @@ export default function EventRegistrationPage() {
 
             let finalPhotographUrl = null;
             if (photographFile) {
-                const fileExt = photographFile.name.split('.').pop();
+                const photoValidation = validateUploadFile(photographFile, IMAGE_UPLOAD_RULES);
+                if (!photoValidation.valid) {
+                    alert(photoValidation.error);
+                    setIsEventSubmitting(false);
+                    return;
+                }
+                const fileExt = photographFile.name.split('.').pop().toLowerCase();
                 const fileName = `photo-${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-                const { error: uploadError } = await supabase.storage.from('project-gallery').upload(`event-payments/${fileName}`, photographFile);
+                const { error: uploadError } = await supabase.storage
+                    .from('project-gallery')
+                    .upload(`event-payments/${fileName}`, photographFile, { contentType: photographFile.type });
                 if (!uploadError) {
                     finalPhotographUrl = supabase.storage.from('project-gallery').getPublicUrl(`event-payments/${fileName}`).data.publicUrl;
                 }
@@ -716,8 +736,20 @@ export default function EventRegistrationPage() {
                                         <input
                                             type="file"
                                             required
-                                            accept="image/*"
-                                            onChange={e => setPhotographFile(e.target.files[0])}
+                                            accept="image/jpeg,image/png,image/webp"
+                                            onChange={e => {
+                                                const file = e.target.files?.[0] || null;
+                                                if (file) {
+                                                    const validation = validateUploadFile(file, IMAGE_UPLOAD_RULES);
+                                                    if (!validation.valid) {
+                                                        alert(validation.error);
+                                                        e.target.value = "";
+                                                        setPhotographFile(null);
+                                                        return;
+                                                    }
+                                                }
+                                                setPhotographFile(file);
+                                            }}
                                             className="block w-full text-sm text-gray-600 file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#ae2b2b]/10 file:text-[#ae2b2b] hover:file:bg-[#ae2b2b]/20 file:cursor-pointer file:shadow-sm cursor-pointer border border-gray-200 rounded-xl p-2 bg-gray-50"
                                         />
                                         <p className="text-xs text-gray-500 mt-2">Provides us with a clear image for ID verification purposes.</p>
@@ -746,8 +778,20 @@ export default function EventRegistrationPage() {
                                             id="event-payment-upload"
                                             type="file"
                                             required
-                                            accept="image/*"
-                                            onChange={e => setEventPaymentImage(e.target.files[0])}
+                                            accept="image/jpeg,image/png,image/webp"
+                                            onChange={e => {
+                                                const file = e.target.files?.[0] || null;
+                                                if (file) {
+                                                    const validation = validateUploadFile(file, IMAGE_UPLOAD_RULES);
+                                                    if (!validation.valid) {
+                                                        alert(validation.error);
+                                                        e.target.value = "";
+                                                        setEventPaymentImage(null);
+                                                        return;
+                                                    }
+                                                }
+                                                setEventPaymentImage(file);
+                                            }}
                                             className="block w-full text-sm text-gray-600 file:mr-4 file:py-3 file:px-6 file:rounded-xl file:border-0 file:text-sm file:font-bold file:bg-[#ae2b2b]/10 file:text-[#ae2b2b] hover:file:bg-[#ae2b2b]/20 file:cursor-pointer file:shadow-sm cursor-pointer border border-gray-200 rounded-xl p-2 bg-gray-50 flex-1"
                                         />
                                     </div>

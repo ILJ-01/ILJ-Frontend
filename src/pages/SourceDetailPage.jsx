@@ -115,7 +115,7 @@ export default function SourceDetailPage({ forcedSlug }) {
 
   const handleWhatsAppShare = () => {
     const text = `Jai Jinendra,\n\nLook at this authentic Agam Scripture source for *${source.title}*:\n📖 ${source.scriptureHindi}\n${source.scriptureEnglish}\n\nView original texts & commentary here:\n${currentUrl}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
   };
 
   const openLightbox = (index) => {
