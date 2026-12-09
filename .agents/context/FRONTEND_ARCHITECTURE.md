@@ -62,7 +62,8 @@ src/
 │   ├── supabase.js                   # Supabase client + registerVolunteer + checkEmailExists
 │   ├── ics.js                        # ICS calendar file generation & download
 │   ├── questionUtils.js              # Question thread & WhatsApp wa.me helpers
-│   ├── blogPodUtils.js               # Blog & Knowledge Pod WhatsApp & ticket helpers
+│   ├── blogPodUtils.js               # Blog & Knowledge Pod WhatsApp, ticket & Excel export helpers
+│   ├── digitalJinshasanUtils.js      # Digital Jinshasan Pod activities, 6x5 criteria, WhatsApp & Excel helpers
 │   └── utils.js                      # Utility (cn helper from shadcn/ui)
 │
 ├── data/
@@ -79,6 +80,11 @@ src/
 │   │   └── RouteGuards.jsx           # ProtectedRoute, AdminRoute, RoleRoute
 │   ├── dashboard/
 │   │   └── DashboardLayout.jsx       # Sidebar + header + notifications layout for volunteer dashboard
+│   ├── digital-jinshasan/
+│   │   ├── ActivityApproveModal.jsx  # 6-activity dynamic 5-star approval modal
+│   │   ├── FinalQcHandoverModal.jsx  # Final QC & pod closure/handover modal
+│   │   ├── TicketFormModal.jsx       # Ticket creation/editing & 6-activity allocation matrix
+│   │   └── VolunteerContributionsView.jsx # Volunteer activity, ratings & hours summary view
 │   ├── ui/                           # shadcn/ui primitives (Radix-based)
 │   │   ├── button.jsx
 │   │   ├── calendar.jsx
@@ -125,6 +131,7 @@ src/
 │   ├── ArticleDetailPage.jsx         # Individual article reader (sanitized image URLs)
 │   ├── AskQuestionPage.jsx           # General Q&A & follow-up thread (/ask-question)
 │   ├── BlogKnowledgePodPage.jsx      # Standalone Blog & Knowledge Pod workspace
+│   ├── DigitalJinshasanPodPage.jsx   # Standalone Digital Jinshasan Pod workspace
 │   ├── Blogs.jsx                     # Legacy blog page (unrouted; /blogs redirects to /articles)
 │   ├── EventRegistrationPage.jsx     # Event registration router (dispatches Reflect / Veer Vanshaj)
 │   ├── Form.jsx                      # Generic iframe form wrapper (relocated from components/)
@@ -166,6 +173,7 @@ src/
 │   └── dashboard/                    # Volunteer dashboard pages (ProtectedRoute / RoleRoute)
 │       ├── AssignedProjectsPage.jsx  # Default /dashboard destination (Pods & Upcoming Events)
 │       ├── BlogKnowledgeHub.jsx      # Blog & Knowledge Pod ticket & review hub
+│       ├── DigitalJinshasanHub.jsx   # Digital Jinshasan Pod unified ticket, activity & contributions hub
 │       ├── IdeasHub.jsx              # Ideas management for CP/VCP
 │       ├── ItAdminHub.jsx            # IT Admin verification hub
 │       ├── KalyanMitraHub.jsx        # Kalyan Mitra mentoring hub
@@ -230,6 +238,7 @@ In `src/App.jsx`, `Home` is imported eagerly for fast initial paint. All other p
 |---|---|---|
 | `/reconnect-registration` | `ReconnectRegistrationPage` | Standalone Reconnect event registration |
 | `/blog-knowledge` | `BlogKnowledgePodPage` | Standalone Blog & Knowledge Pod workspace (internally auth/role-aware) |
+| `/digital-jinshasan` | `DigitalJinshasanPodPage` | Standalone Digital Jinshasan Pod workspace (internally auth/role-aware) |
 
 > **Note:** `src/pages/ReflectRegistrationPage.jsx` and `src/pages/VeerVanshajRegistrationPage.jsx` are sub-views rendered inside `EventRegistrationPage` at `/projects/:id/event-registration` rather than top-level routes in `src/App.jsx`.
 
@@ -262,6 +271,7 @@ In `src/App.jsx`, `Home` is imported eagerly for fast initial paint. All other p
 | `/dashboard/master-sheet` | `RoleRoute` | `MasterSheet` | `user?.isITAdmin \|\| user?.isOnboardingTeam` |
 | `/dashboard/pod-management` | `RoleRoute` | `PodManagementHub` | `managed_projects.length > 0 \|\| user?.isCPOrVCP` |
 | `/dashboard/blog-knowledge` | `Navigate` → `/blog-knowledge` | — | Redirect to standalone workspace |
+| `/dashboard/digital-jinshasan` | `Navigate` → `/digital-jinshasan` | — | Redirect to standalone workspace |
 
 ---
 

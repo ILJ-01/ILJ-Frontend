@@ -1,23 +1,30 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { Clock, Check, X, FileText } from "lucide-react";
 
 export default function TimesheetPage() {
     const { user } = useAuth();
+    const [searchParams] = useSearchParams();
     const [projects, setProjects] = useState([]);
     const [entries, setEntries] = useState([]);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
 
+    const prefillProjectId = searchParams.get("projectId") || "";
+    const prefillTicket = searchParams.get("ticket") || "";
+    const prefillActivity = searchParams.get("activity") || "";
+    const prefillRole = [prefillTicket, prefillActivity].filter(Boolean).join(" - ");
+
     // Form State
     const [formData, setFormData] = useState({
-        projectId: "",
+        projectId: prefillProjectId,
         event: "",
-        role: "",
+        role: prefillRole,
         hours: "",
         mode: "On-site",
-        description: "",
+        description: prefillTicket ? `Work completed for ${prefillRole}` : "",
         date: new Date().toISOString().split('T')[0]
     });
 

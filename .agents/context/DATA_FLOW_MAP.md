@@ -186,6 +186,12 @@ This document maps active frontend pages and components to the Supabase tables, 
 | Tickets & Ratings | SELECT/INSERT/UPDATE/DELETE `blog_knowledge_tickets`, SELECT/INSERT `blog_knowledge_feedback` | Workflow management (`doc_link` validated via `sanitizeExternalUrl()`) |
 | Supporting Lookups & Alerts | SELECT `volunteers`, `projects`, INSERT `notifications` | Assignee lookups & in-app notifications |
 
+### `DigitalJinshasanHub.jsx` (used in `DigitalJinshasanPodPage.jsx` at `/digital-jinshasan` and `AdminDashboard.jsx`)
+| Operation | Backend | Details |
+|---|---|---|
+| Tickets, Activities & Ratings | SELECT/INSERT/UPDATE/DELETE `digital_jinshasan_tickets`, `digital_jinshasan_activities`, SELECT/UPSERT `digital_jinshasan_feedback` | Unified ticket (`DJ-NNN`) + 6-activity workflow (`doc_link` validated via `sanitizeExternalUrl()`) |
+| Contributions & Lookups | SELECT `volunteers`, `projects`, `timesheets`, INSERT `notifications` | Volunteer contribution summary aggregation & in-app activity alerts |
+
 ### `IdeasHub.jsx`, `ItAdminHub.jsx`, `OnboardingHub.jsx`, `MasterSheet.jsx`
 | Page | Backend | Details |
 |---|---|---|
@@ -204,7 +210,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 | Volunteers | SELECT / UPDATE `volunteers` | Search, filter, edit, PDF/Excel export |
 | Account Lifecycle | RPC `suspend_volunteer`, `reactivate_volunteer`, `terminate_volunteer` | Suspend, reactivate, permanently delete |
 | Projects | SELECT / UPDATE `projects` | View, archive, navigate to `/admin/add-project` or `/admin/edit-project/:id` |
-| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `BlogKnowledgeHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed) |
+| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed) |
 
 ### `AdminAddProject.jsx` & `AdminEditProject.jsx`
 | Page | Backend | Details |

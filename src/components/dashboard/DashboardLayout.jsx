@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
     Home, Calendar, CheckSquare, Clock, User, LogOut,
-    Menu, X, Bell, Briefcase, FileText, Shield, Heart, Lightbulb, Activity, FolderOpen, Users, BookOpen
+    Menu, X, Bell, Briefcase, FileText, Shield, Heart, Lightbulb, Activity, FolderOpen, Users, BookOpen, Film
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
@@ -16,6 +16,7 @@ export default function DashboardLayout({ children }) {
     const [notifications, setNotifications] = useState([]);
     const [showNotifications, setShowNotifications] = useState(false);
     const [hasBlogTickets, setHasBlogTickets] = useState(false);
+    const [hasDjActivities, setHasDjActivities] = useState(false);
 
     useEffect(() => {
         const handleResize = () => {
@@ -42,6 +43,14 @@ export default function DashboardLayout({ children }) {
                 .or(`preparer_id.eq.${user.id},reviewer_id.eq.${user.id}`)
                 .then(({ count }) => {
                     if (count > 0) setHasBlogTickets(true);
+                });
+            supabase
+                .from('digital_jinshasan_activities')
+                .select('*', { count: 'exact', head: true })
+                .eq('requirement_status', 'Required')
+                .or(`preparer_id.eq.${user.id},reviewer_id.eq.${user.id}`)
+                .then(({ count }) => {
+                    if (count > 0) setHasDjActivities(true);
                 });
         }
     }, [user]);
@@ -101,6 +110,17 @@ export default function DashboardLayout({ children }) {
 
     if (isBlogPodMember) {
         menuItems.unshift({ icon: BookOpen, label: "Blog & Knowledge", path: "/blog-knowledge" });
+    }
+
+    const isDigitalJinshasanMember =
+        (user?.managed_projects || []).some(
+            p => (p.project_code === 'PRJ-001' || p.id === 'deed7a1e-10f7-4f6a-906a-aac54bb1f619') &&
+                (p.manager_id === user?.id || (Array.isArray(p.sub_head_ids) && p.sub_head_ids.includes(user?.id)))
+        ) ||
+        hasDjActivities;
+
+    if (isDigitalJinshasanMember) {
+        menuItems.unshift({ icon: Film, label: "Digital Jinshasan", path: "/digital-jinshasan" });
     }
 
     if (user?.isITAdmin) {

@@ -3,7 +3,7 @@
 > **Project:** `pdcgcqsgzupoyzklvoju` | **Region:** `ap-northeast-1` | **Postgres:** 17.6
 > **Verified Against:** `backups/backup_2026-12-07.sql` (2026-12-07 snapshot)
 
-## 1. Table Inventory (32 `public` tables, all RLS-enabled)
+## 1. Table Inventory (35 `public` tables, all RLS-enabled)
 
 | Table | Rows (`2026-12-07`) | Purpose |
 |---|---|---|
@@ -38,6 +38,9 @@
 | `samarpanam_nominations` | 25 | SAMARPANAM event nominations |
 | `blog_knowledge_tickets` | 19 | Blog & Knowledge Pod content workflow tickets (`BK-NNN`) |
 | `blog_knowledge_feedback` | 27 | 5-star performance ratings & written feedback per ticket |
+| `digital_jinshasan_tickets` | — | Digital Jinshasan Pod unified project/reel tickets (`DJ-NNN`) |
+| `digital_jinshasan_activities` | — | Per-activity requirement status, assignments & workflow under each `DJ-NNN` ticket |
+| `digital_jinshasan_feedback` | — | Activity-specific 5-star ratings & feedback linked to `digital_jinshasan_activities` |
 | `articles` | 2 | Published articles & reflections (with `src/data/articles.json` fallback) |
 
 ---
@@ -150,8 +153,11 @@ Columns: `id`, `volunteer_id`, `project_id`, `event_id`, `role`, `hours`, `work_
 - **`app_roles`**: `id`, `user_id`, `role`, `created_at`.
 - **`birthday_email_logs`**: `id`, `volunteer_id`, `email`, `sent_year`, `sent_at`, `status`, `resend_id`.
 - **`samarpanam_nominations`**: Nominator, nominee, marital/wife support, seva areas, sangh details, declaration/consent, `status`, `admin_notes`, `created_at`.
-- **`blog_knowledge_tickets`**: `id`, `ticket_code` (`BK-NNN`), `title`, `content_type`, `pods_linked`, `current_pod_index`, `preparer_id`, `reviewer_id`, `submission_deadline`, `review_deadline`, `doc_link`, `status`, `created_by`, `submitted_at`, `approved_at`, `closed_at`, `handover_notes`, `created_at`, `updated_at`.
+- **`blog_knowledge_tickets`**: `id`, `ticket_code` (`BK-NNN`), `title`, `topic_description`, `content_type`, `pods_linked`, `current_pod_index`, `preparer_id`, `reviewer_id`, `submission_deadline`, `review_deadline`, `doc_link` (Google Drive folder link), `status`, `created_by`, `submitted_at`, `approved_at`, `closed_at`, `handover_notes`, `created_at`, `updated_at`.
 - **`blog_knowledge_feedback`**: `id`, `ticket_id`, `volunteer_id`, `reviewer_id`, `quality_of_work`, `understanding_creativity`, `timeliness`, `ownership_responsibility`, `responsiveness_revisions`, `additional_feedback`, `created_at`.
+- **`digital_jinshasan_tickets`**: `id`, `ticket_code` (`DJ-NNN`), `title`, `topic_description`, `doc_link` (Google Drive folder link), `instructions`, `source_ticket_code`, `pods_linked`, `current_pod_index`, `status`, `final_qc_notes`, `handover_notes`, `created_by`, `closed_at`, `completed_at`, `created_at`, `updated_at`.
+- **`digital_jinshasan_activities`**: `id`, `ticket_id`, `activity_key`, `activity_name`, `requirement_status` (`Required`/`Not Required`/`To Be Decided`), `preparer_id`, `reviewer_id`, `submission_deadline`, `review_deadline`, `instructions`, `workflow_status`, `submitted_at`, `resubmitted_at`, `approved_at`, `created_at`, `updated_at`.
+- **`digital_jinshasan_feedback`**: `id`, `ticket_id`, `activity_id`, `activity_key`, `volunteer_id`, `reviewer_id`, `criterion_1`–`criterion_5`, `criteria_breakdown`, `additional_feedback`, `created_at`.
 - **`articles`**: `id`, `slug`, `title`, `subtitle`, `excerpt`, `content`, `cover_image`, `author`, `author_role`, `category`, `tags`, `read_time`, `published_at`, `created_at`, `updated_at`, `is_published`.
 
 ---
@@ -170,6 +176,7 @@ erDiagram
     volunteers ||--o{ announcement_interests : "interested in"
     volunteers ||--o{ birthday_email_logs : "logged in"
     volunteers ||--o{ blog_knowledge_tickets : "prepares or reviews"
+    volunteers ||--o{ digital_jinshasan_activities : "prepares or reviews"
 
     projects ||--o{ project_volunteers : "has"
     projects ||--o{ events : "contains"
@@ -194,6 +201,8 @@ erDiagram
     announcements ||--o{ announcement_interests : "has"
     pathshalas ||--o{ pathshala_assignments : "has"
     blog_knowledge_tickets ||--o{ blog_knowledge_feedback : "rated in"
+    digital_jinshasan_tickets ||--o{ digital_jinshasan_activities : "contains 6 activities"
+    digital_jinshasan_activities ||--o| digital_jinshasan_feedback : "rated in"
 ```
 
 ---
@@ -211,6 +220,9 @@ In `backups/backup_2026-12-07.sql` (8 triggers on `public` tables):
 | `trigger_update_st_updated_at` | `spiritual_tasks` | BEFORE | UPDATE | `set_updated_at()` |
 | `set_bk_ticket_code` | `blog_knowledge_tickets` | BEFORE | INSERT | `generate_bk_ticket_code()` — auto-assigns `BK-NNN` |
 | `update_bk_tickets_updated_at` | `blog_knowledge_tickets` | BEFORE | UPDATE | `update_updated_at_column()` |
+| `set_dj_ticket_code` | `digital_jinshasan_tickets` | BEFORE | INSERT | `generate_dj_ticket_code()` — auto-assigns `DJ-NNN` |
+| `update_dj_tickets_updated_at` | `digital_jinshasan_tickets` | BEFORE | UPDATE | `update_updated_at_column()` |
+| `update_dj_activities_updated_at` | `digital_jinshasan_activities` | BEFORE | UPDATE | `update_updated_at_column()` |
 | `trg_question_defaults` | `questions` | BEFORE | INSERT | `set_question_defaults()` — sets ticket defaults/tokens |
 
 > **Pending Trigger (`supabase/sql/security_hardening_migration.sql`):** `trg_guard_volunteer_privileged_columns` (`BEFORE UPDATE` on `volunteers` executing `guard_volunteer_privileged_columns()`) blocks non-admin self-escalation of privilege/auth columns.

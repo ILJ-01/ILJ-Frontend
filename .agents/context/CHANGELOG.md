@@ -1,5 +1,20 @@
 # Session Change Log
 
+## 2026-12-08 (Part 3) — Digital Jinshasan Pod (`PRJ-001`) Ticket Management System
+- **Database (`create_digital_jinshasan_pod_tables` migration):**
+  - Created `digital_jinshasan_tickets` (`DJ-001` sequential code trigger, `title`, `topic_description`, `doc_link` Google Drive folder link, `instructions`, `source_ticket_code`, `pods_linked`, `current_pod_index`, `status`, `final_qc_notes`, `handover_notes`), `digital_jinshasan_activities` (6 activity keys with `Required` / `Not Required` / `To Be Decided` status, independent `preparer_id`, `reviewer_id`, `submission_deadline`, `review_deadline`, `workflow_status`, `submitted_at`, `resubmitted_at`, `approved_at`), and `digital_jinshasan_feedback` (per-activity 5-star scores + `criteria_breakdown`).
+- **Utilities & Excel Export (`src/lib/digitalJinshasanUtils.js`):**
+  - Implemented the 6 Digital Jinshasan activities (`Voiceover`, `On-camera Performance`, `Shooting / Videography`, `Photography`, `AI Image Creation`, `Reel / Video Editing`) with their exact 5 evaluation criteria each, WhatsApp notification generators, 10-day initial review deadline tracking (not restarted on resubmission), and 2-sheet Ticket + Activity Excel export plus Volunteer Contribution Summary Excel export.
+- **UI & Wiring (`DigitalJinshasanHub.jsx`, `DigitalJinshasanPodPage.jsx`, `components/digital-jinshasan/*`):**
+  - Built Pod Head Dashboard (unified ticket creation/editing, 6-activity allocation matrix, Final Quality Check & Close/Forward), My Preparer Activities, Reviewer Queue (Approve & Rate / Request Changes via WhatsApp), and Volunteer Contributions summary tab.
+  - Wired `/digital-jinshasan` & `/dashboard/digital-jinshasan` redirect in `App.jsx`, sidebar link in `DashboardLayout.jsx`, Admin tab in `AdminDashboard.jsx`, and query-param prefill in `TimesheetPage.jsx`.
+
+## 2026-12-08 (Part 2) — Blog & Knowledge Ticketing Enhancements
+- **Database (`add_topic_description_to_blog_knowledge_tickets` migration):** Added nullable `topic_description text` column to `public.blog_knowledge_tickets`.
+- **Topic Description / Overview (`BlogKnowledgeHub.jsx`, `blogPodUtils.js`):** Added **Topic Description / Overview** field to the Create/Edit Ticket modal, rendered the overview block on ticket cards, included `topic_description` in search filtering, and added it to new-ticket WhatsApp assignment messages.
+- **Google Drive Folder Link (`BlogKnowledgeHub.jsx`, `blogPodUtils.js`):** Replaced Google Docs Link labels, placeholders, notification messages, and WhatsApp prompt text with **Google Drive Folder Link** (supporting folders containing the main doc and supporting material) and validated URLs with `sanitizeExternalUrl`.
+- **Excel Export (`BlogKnowledgeHub.jsx`, `blogPodUtils.js`):** Added **Export Excel** button and `exportBlogTicketsToExcel()` helper exporting filtered/displayed tickets with all ticket metadata, linked pod sequence, handover notes, 5-star review scores, and feedback into `Blog_Knowledge_Tickets_YYYY-MM-DD.xlsx`.
+
 ## 2026-12-08 — Structural Reorganization, Security Hardening & Backup Retention Overhaul
 
 ### 1. Structural Reorganization & Repository Hygiene

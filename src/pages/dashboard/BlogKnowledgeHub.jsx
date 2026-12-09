@@ -34,6 +34,7 @@ import {
   RefreshCw,
   ArrowRightCircle,
   RotateCcw,
+  Download,
 } from "lucide-react";
 import {
   BLOG_KNOWLEDGE_PROJECT_ID,
@@ -48,6 +49,7 @@ import {
   generateFirstCutWhatsAppLink,
   generateApprovedWhatsAppLink,
   generateHandoverWhatsAppLink,
+  exportBlogTicketsToExcel,
 } from "@/lib/blogPodUtils";
 
 const STATUS_BADGE_MAP = {
@@ -60,6 +62,7 @@ const STATUS_BADGE_MAP = {
 
 const EMPTY_TICKET_FORM = {
   title: "",
+  topic_description: "",
   content_type: "Blog",
   pods_linked: [],
   preparer_id: "",
@@ -298,6 +301,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
         const revName = getVolunteerName(t.reviewer_id).toLowerCase();
         const matches =
           (t.title || "").toLowerCase().includes(q) ||
+          (t.topic_description || "").toLowerCase().includes(q) ||
           (t.ticket_code || "").toLowerCase().includes(q) ||
           prepName.includes(q) ||
           revName.includes(q);
@@ -401,6 +405,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
     setEditingTicket(ticket);
     setTicketForm({
       title: ticket.title || "",
+      topic_description: ticket.topic_description || "",
       content_type: ticket.content_type || "Blog",
       pods_linked: Array.isArray(ticket.pods_linked) ? ticket.pods_linked : [],
       preparer_id: ticket.preparer_id || "",
@@ -424,10 +429,19 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
     if (!ticketForm.submission_deadline)
       return alert("Please set a submission deadline.");
 
+    const rawDocLink = ticketForm.doc_link.trim();
+    const safeDocLink = rawDocLink ? sanitizeExternalUrl(rawDocLink) : null;
+    if (rawDocLink && !safeDocLink) {
+      return alert(
+        "Please enter a valid Google Drive folder URL starting with https:// or http://."
+      );
+    }
+
     setSaving(true);
     try {
       const payload = {
         title: ticketForm.title.trim(),
+        topic_description: ticketForm.topic_description.trim() || null,
         content_type: ticketForm.content_type,
         pods_linked: ticketForm.pods_linked,
         preparer_id: ticketForm.preparer_id,
@@ -438,7 +452,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
         review_deadline: ticketForm.review_deadline
           ? new Date(`${ticketForm.review_deadline}T23:59:00`).toISOString()
           : null,
-        doc_link: ticketForm.doc_link.trim() || null,
+        doc_link: safeDocLink,
       };
 
       if (editingTicket) {
@@ -483,12 +497,13 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
         if (preparer?.mobile_number) {
           setWaPrompt({
             label: `Notify Preparer (${getVolunteerName(data.preparer_id)}) via WhatsApp`,
-            description: `Ticket ${data.ticket_code} has been created. Send the assignment details and Google Doc link to the preparer on WhatsApp.`,
+            description: `Ticket ${data.ticket_code} has been created. Send the assignment details and Google Drive folder link to the preparer on WhatsApp.`,
             url: generateNewTicketWhatsAppLink({
               phone: preparer.mobile_number,
               preparerName: getVolunteerName(data.preparer_id),
               ticketCode: data.ticket_code,
               title: data.title,
+              topicDescription: data.topic_description,
               contentType: data.content_type,
               deadline: data.submission_deadline,
               docLink: data.doc_link,
@@ -594,7 +609,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
       if (ticket.preparer_id) {
         await supabase.from("notifications").insert({
           user_id: ticket.preparer_id,
-          message: `Changes requested on "${ticket.title}" (${ticket.ticket_code}). Please check Google Doc comments.`,
+          message: `Changes requested on "${ticket.title}" (${ticket.ticket_code}). Please check comments in the Google Drive folder.`,
           type: "blog_knowledge_changes",
         });
       }
@@ -766,7 +781,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
       if (nextInfo?.headVol?.mobile_number) {
         setWaPrompt({
           label: `Notify Next Pod Head (${getVolunteerName(nextInfo.headVol.id)}) via WhatsApp`,
-          description: `Forwarded to ${nextInfo.nextPod.project_title}. Send the WhatsApp notification with the final Google Doc link.`,
+          description: `Forwarded to ${nextInfo.nextPod.project_title}. Send the WhatsApp notification with the final Google Drive folder link.`,
           url: generateHandoverWhatsAppLink({
             phone: nextInfo.headVol.mobile_number,
             nextPodHeadName: getVolunteerName(nextInfo.headVol.id),
@@ -818,6 +833,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
           preparerName: getVolunteerName(ticket.preparer_id),
           ticketCode: ticket.ticket_code,
           title: ticket.title,
+          topicDescription: ticket.topic_description,
           contentType: ticket.content_type,
           deadline: ticket.submission_deadline,
           docLink: ticket.doc_link,
@@ -899,6 +915,29 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
     return null;
   };
 
+  const handleExportExcel = async () => {
+    if (displayedTickets.length === 0) {
+      showToast("No tickets available to export.");
+      return;
+    }
+    try {
+      await exportBlogTicketsToExcel({
+        tickets: displayedTickets,
+        feedbacksByTicket,
+        volunteersMap,
+        isTicketOverdue,
+      });
+      showToast(
+        `Exported ${displayedTickets.length} ticket${
+          displayedTickets.length === 1 ? "" : "s"
+        } to Excel.`
+      );
+    } catch (err) {
+      console.error("Excel export error:", err);
+      alert("Failed to export tickets to Excel.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="p-8 text-center text-gray-500">
@@ -929,7 +968,16 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleExportExcel}
+            disabled={displayedTickets.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-sm font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Export the currently listed tickets and details to Excel"
+          >
+            <Download className="h-4 w-4 text-emerald-600" />
+            Export Excel
+          </button>
           <button
             onClick={fetchAllData}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-sm font-medium transition cursor-pointer"
@@ -1201,6 +1249,15 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
                       {ticket.title}
                     </h3>
 
+                    {ticket.topic_description && (
+                      <div className="text-xs text-gray-700 bg-gray-50 border border-gray-100 rounded-lg p-3 whitespace-pre-line">
+                        <span className="font-semibold text-gray-900 block mb-1">
+                          Topic Description & Overview
+                        </span>
+                        {ticket.topic_description}
+                      </div>
+                    )}
+
                     {/* Metadata grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 text-xs text-gray-600">
                       <div>
@@ -1279,7 +1336,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
                       </div>
                     )}
 
-                    {/* Google Doc Link & Feedback Summary */}
+                    {/* Google Drive Folder Link & Feedback Summary */}
                     <div className="pt-2 flex flex-wrap items-center gap-3">
                       {(() => {
                         const safeDocLink = sanitizeExternalUrl(ticket.doc_link);
@@ -1291,11 +1348,11 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
                             className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100"
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
-                            Open Google Doc
+                            Open Google Drive Folder
                           </a>
                         ) : (
                           <span className="text-xs text-gray-400 italic">
-                            No Google Doc link attached
+                            No Google Drive folder link attached
                           </span>
                         );
                       })()}
@@ -1471,7 +1528,7 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
                 : "Create Blog & Knowledge Ticket"}
             </DialogTitle>
             <DialogDescription>
-              Fill in the ticket details, linked pod sequence, preparer, reviewer, and Google Docs link.
+              Fill in the ticket details, topic overview, linked pod sequence, preparer, reviewer, and Google Drive folder link.
             </DialogDescription>
           </DialogHeader>
 
@@ -1489,6 +1546,25 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
                   setTicketForm({ ...ticketForm, title: e.target.value })
                 }
                 placeholder="e.g., Significance of Paryushan Parva"
+                className="w-full px-3 py-2 text-sm bg-white text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-[#ae2b2b]"
+              />
+            </div>
+
+            {/* Topic Description / Overview */}
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Topic Description / Overview
+              </label>
+              <textarea
+                rows={3}
+                value={ticketForm.topic_description}
+                onChange={(e) =>
+                  setTicketForm({
+                    ...ticketForm,
+                    topic_description: e.target.value,
+                  })
+                }
+                placeholder="Briefly describe the topic, key points, angle, or overview for the preparer and reviewer..."
                 className="w-full px-3 py-2 text-sm bg-white text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-[#ae2b2b]"
               />
             </div>
@@ -1607,10 +1683,10 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
               </div>
             </div>
 
-            {/* Google Docs Link (simple URL input) */}
+            {/* Google Drive Folder Link (simple URL input) */}
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">
-                Google Docs Link
+                Google Drive Folder Link
               </label>
               <input
                 type="url"
@@ -1618,9 +1694,12 @@ export default function BlogKnowledgeHub({ adminMode = false }) {
                 onChange={(e) =>
                   setTicketForm({ ...ticketForm, doc_link: e.target.value })
                 }
-                placeholder="https://docs.google.com/document/d/..."
+                placeholder="https://drive.google.com/drive/folders/..."
                 className="w-full px-3 py-2 text-sm bg-white text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-[#ae2b2b]"
               />
+              <p className="text-[11px] text-gray-500 mt-1">
+                Link to the Google Drive folder containing the main doc and any supporting material.
+              </p>
             </div>
 
             {/* Pods Linked & Sequence */}

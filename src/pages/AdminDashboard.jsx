@@ -9,7 +9,7 @@ import {
     Search, Filter, LogOut, MapPin, Mail, Phone,
     X, User, Briefcase, Heart, BookOpen, Plus, LayoutGrid, Users,
     Calendar, CheckSquare, Clock, Menu, Trash2, Shield, Award, TrendingUp, Download, Ticket, Lightbulb, Activity,
-    Ban, AlertTriangle, CheckCircle2
+    Ban, AlertTriangle, CheckCircle2, Film
 } from 'lucide-react';
 
 import AdminTasks from './admin/AdminTasks';
@@ -22,6 +22,7 @@ import AdminSTC from './admin/AdminSTC';
 import AdminKalyanMitras from './admin/AdminKalyanMitras';
 import AdminSamarpanam from './admin/AdminSamarpanam';
 import BlogKnowledgeHub from './dashboard/BlogKnowledgeHub';
+import DigitalJinshasanHub from '@/pages/dashboard/DigitalJinshasanHub';
 
 const RANKS = [
     { title: "Volunteer", minHours: 0, minSTC: 0, order: 0 },
@@ -484,6 +485,7 @@ const AdminDashboard = () => {
                                 { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
                                 { id: 'projects', label: 'Pods', icon: LayoutGrid },
                                 { id: 'blog-knowledge', label: 'Blog & Knowledge', icon: BookOpen },
+                                { id: 'digital-jinshasan', label: 'Digital Jinshasan', icon: Film },
                                 { id: 'event-registrations', label: 'Event Registrations', icon: Ticket },
                                 { id: 'tasks', label: 'Tasks', icon: CheckSquare },
                                 { id: 'timesheets', label: 'Time Sheets', icon: Clock },
@@ -558,6 +560,9 @@ const AdminDashboard = () => {
                             </button>
                             <button onClick={() => setActiveTab('blog-knowledge')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'blog-knowledge' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <BookOpen className="h-4 w-4" /> Blog & Knowledge
+                            </button>
+                            <button onClick={() => setActiveTab('digital-jinshasan')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'digital-jinshasan' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                                <Film className="h-4 w-4" /> Digital Jinshasan
                             </button>
                             <button onClick={() => setActiveTab('event-registrations')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'event-registrations' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Ticket className="h-4 w-4" /> Registrations
@@ -899,6 +904,11 @@ const AdminDashboard = () => {
                 {activeTab === 'blog-knowledge' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <BlogKnowledgeHub adminMode />
+                    </div>
+                )}
+                {activeTab === 'digital-jinshasan' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <DigitalJinshasanHub adminMode />
                     </div>
                 )}
             </main>

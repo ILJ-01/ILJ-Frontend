@@ -32,6 +32,7 @@ const SamarpanamPage = lazy(() => import("./pages/SamarpanamPage"));
 const SourceDetailPage = lazy(() => import("./pages/SourceDetailPage"));
 const SourcesIndexPage = lazy(() => import("./pages/SourcesIndexPage"));
 const BlogKnowledgePodPage = lazy(() => import("./pages/BlogKnowledgePodPage"));
+const DigitalJinshasanPodPage = lazy(() => import("./pages/DigitalJinshasanPodPage"));
 
 // Lazy-loaded Admin Pages
 const AdminLogin = lazy(() => import("./pages/AdminLogin"));
@@ -142,6 +143,7 @@ function App() {
               <Route path="/admin/edit-project/:id" element={<AdminRoute allowProjectManager><AdminEditProject /></AdminRoute>} />
               <Route path="/admin/inquiries" element={<AdminRoute><AdminInquiries /></AdminRoute>} />
               <Route path="/blog-knowledge" element={<BlogKnowledgePodPage />} />
+              <Route path="/digital-jinshasan" element={<DigitalJinshasanPodPage />} />
 
               {/* Volunteer Dashboard Routes */}
               <Route path="/dashboard" element={<Navigate to="/dashboard/assigned-projects" replace />} />
@@ -163,6 +165,7 @@ function App() {
               <Route path="/dashboard/master-sheet" element={<RoleRoute allow={(u) => Boolean(u?.isITAdmin || u?.isOnboardingTeam)}><DashboardLayout><MasterSheet /></DashboardLayout></RoleRoute>} />
               <Route path="/dashboard/pod-management" element={<RoleRoute allow={(u) => Boolean((u?.managed_projects && u.managed_projects.length > 0) || u?.isCPOrVCP)}><DashboardLayout><PodManagementHub /></DashboardLayout></RoleRoute>} />
               <Route path="/dashboard/blog-knowledge" element={<Navigate to="/blog-knowledge" replace />} />
+              <Route path="/dashboard/digital-jinshasan" element={<Navigate to="/digital-jinshasan" replace />} />
             </Routes>
           </Suspense>
         </div>
