@@ -307,9 +307,7 @@ Confirmed in `backups/backup_2026-12-07.sql` (`storage.buckets`, 400 objects in 
 - **Retained Baseline Snapshot:** `backups/backup_2026-12-07.sql` (`2,748,632` bytes, `21,321` lines) was verified as a valid, complete PostgreSQL `17.6` (`pg_dump 17.12`) dump (valid header/footer, `75/75` balanced `COPY` blocks across `public` + 9 non-public schemas, `98` RLS policies, `76` functions, `20` triggers, `8` `setval` sequences) and retained as the single tracked baseline snapshot on `main`.
 - **Pruned Snapshots:** **86** older daily and monthly snapshots (`backup_2026-02-05.sql` through `backup_2026-12-06.sql`) were pruned from the working tree on `main`.
 - **Gitignore Containment:** `.gitignore` excludes `backups/*.sql` (along with `.env`, `.env.*`, `!.env.example`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`) so future local or generated SQL dumps are not tracked in git.
-- **CI Workflow Security Guidance (`.github/workflows/monthly_backup.yml`):**
-  - The workflow runs daily at `02:00 UTC` (`0 2 * * *`) via `pg_dump` across all schemas and currently commits/pushes `backups/*.sql` directly to the repository.
-  - Because full `pg_dump` output contains PII (`volunteers`, `event_registrations`), `auth.*`, `vault.secrets`, and `password_hash`—and grows the repo by ~2.7 MB/day—the inline security guidance in `monthly_backup.yml` recommends switching to:
-    1. Encrypting each dump with AES-256 (`gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_ENCRYPTION_KEY"`).
-    2. Uploading the encrypted `.gpg` archive to private GitHub Actions artifacts (`actions/upload-artifact@v4` with `retention-days: 30`) or private S3/R2/GCS object storage, and removing `contents: write` + `git push` once secrets/buckets are configured.
+- **CI Workflow (`.github/workflows/monthly_backup.yml`):**
+  - Runs daily at `02:00 UTC` (`0 2 * * *`) via PostgreSQL 17 `pg_dump`, compresses with `gzip -9`, encrypts with AES-256 `gpg` when `BACKUP_ENCRYPTION_KEY` is configured in GitHub Secrets, and uploads to GitHub Actions artifacts (`actions/upload-artifact@v7`, `retention-days: 30`) with read-only `contents: read` permissions and Node 24 actions (`actions/checkout@v6`).
+  - Backups are no longer committed or pushed to git history (which previously failed on `git add backups/*.sql` due to `.gitignore` and exposed PII/`auth.*`/`vault.secrets` in commits).
   - Note: Historical snapshots and `.env` remain in prior git commits until repository history is rewritten (`git filter-repo`) and secrets/passwords are rotated.

@@ -1,5 +1,10 @@
 # Session Change Log
 
+## 2026-12-15 (Part 2) — Backup Workflow Fix (`monthly_backup.yml`)
+- Fixed `Automated Database Backup` failure (`git add backups/*.sql` blocked by `.gitignore` with exit code 1) and Node 20 deprecation warning:
+  - Upgraded `actions/checkout@v4` → `actions/checkout@v6` and reduced permissions from `contents: write` → `contents: read`.
+  - Replaced `git commit` / `git push` of unencrypted SQL dumps with `gzip -9` compression, optional AES-256 `gpg` encryption (when `BACKUP_ENCRYPTION_KEY` secret is set), and `actions/upload-artifact@v7` (`retention-days: 30`).
+
 ## 2026-12-15 — Unified Admin People Directory & STC Null-User Fix
 - **Admin Unified People Directory (`src/lib/personNormalization.js`, `src/pages/admin/AdminPeopleDirectory.jsx`, `AdminDashboard.jsx`):**
   - Added **All People & Data** tab in the Admin Panel combining `volunteers`, `event_registrations`, and `kiva_registrations` in one view with **Unique Persons (Merged)** and **All Raw Records** modes.
