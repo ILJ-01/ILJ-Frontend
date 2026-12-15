@@ -138,6 +138,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 |---|---|---|
 | Fetch / Update Profile | SELECT / UPDATE `volunteers` WHERE `id` | Self-edit |
 | Fetch Stats | SELECT `timesheets` (approved), COUNT `spiritual_task_assignments` (completed) | Hours & STC stats |
+| Cross-Pod Evaluation | SELECT via `fetchCrossPodEvaluationData({ volunteerId })` (`volunteerEvaluation.js`) | Shows total projects, Pod-wise contributions, total hours, overall average star rating & individual activity feedback (`SingleVolunteerEvaluationCard`) |
 
 ### `VolunteerIdeas.jsx`
 | Operation | Backend | Details |
@@ -189,8 +190,13 @@ This document maps active frontend pages and components to the Supabase tables, 
 ### `DigitalJinshasanHub.jsx` (used in `DigitalJinshasanPodPage.jsx` at `/digital-jinshasan` and `AdminDashboard.jsx`)
 | Operation | Backend | Details |
 |---|---|---|
-| Tickets, Activities & Ratings | SELECT/INSERT/UPDATE/DELETE `digital_jinshasan_tickets`, `digital_jinshasan_activities`, SELECT/UPSERT `digital_jinshasan_feedback` | Unified ticket (`DJ-NNN`) + 6-activity workflow (`doc_link` validated via `sanitizeExternalUrl()`) |
-| Contributions & Lookups | SELECT `volunteers`, `projects`, `timesheets`, INSERT `notifications` | Volunteer contribution summary aggregation & in-app activity alerts |
+| Tickets, Activities & Ratings | SELECT/INSERT/UPDATE/DELETE `digital_jinshasan_tickets`, `digital_jinshasan_activities`, SELECT/UPSERT `digital_jinshasan_feedback` | Unified ticket (`DJ-NNN`) + 6-activity workflow (`doc_link` validated via `sanitizeExternalUrl()`; Pod-filtered volunteer dropdown via `PodVolunteerSelect`) |
+| Lookups & Alerts | SELECT `volunteers`, `projects`, INSERT `notifications` | Assignee lookups & in-app activity alerts (Volunteer Contributions moved out to central `AdminVolunteerEvaluation` / `ProfilePage`) |
+
+### `CommonCreateTicketModal.jsx` (mounted in `DashboardLayout.jsx` & `AdminDashboard.jsx`)
+| Operation | Backend | Details |
+|---|---|---|
+| Pod Selection & Creation | SELECT `volunteers`, `projects`; INSERT `blog_knowledge_tickets`, `digital_jinshasan_tickets`, `digital_jinshasan_activities`, `tasks`, `notifications` | Common header **Create Ticket** button supporting Blog & Knowledge (`PRJ-004`), Digital Jinshasan (`PRJ-001`), and Jainific (`PRJ-003`) workflows with `PodVolunteerSelect` filtering |
 
 ### `IdeasHub.jsx`, `ItAdminHub.jsx`, `OnboardingHub.jsx`, `MasterSheet.jsx`
 | Page | Backend | Details |
@@ -210,7 +216,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 | Volunteers | SELECT / UPDATE `volunteers` | Search, filter, edit, PDF/Excel export |
 | Account Lifecycle | RPC `suspend_volunteer`, `reactivate_volunteer`, `terminate_volunteer` | Suspend, reactivate, permanently delete |
 | Projects | SELECT / UPDATE `projects` | View, archive, navigate to `/admin/add-project` or `/admin/edit-project/:id` |
-| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `AdminPeopleDirectory`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed) |
+| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `AdminPeopleDirectory`, `AdminVolunteerEvaluation`, `AdminBirthdays`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed); `selectedVolunteer` modal embeds `SingleVolunteerEvaluationCard` |
 
 ### `AdminAddProject.jsx` & `AdminEditProject.jsx`
 | Page | Backend | Details |
@@ -234,7 +240,9 @@ This document maps active frontend pages and components to the Supabase tables, 
 - `AdminKalyanMitras.jsx`: UPDATE `volunteers.kalyan_mitra` + Edge Function `assign-kalyan-mitra`
 - `AdminRevaSessions.jsx` / `AdminKivaSessions.jsx`: CRUD `reva_sessions` / `kiva_sessions` + INSERT `notifications`
 - `AdminSamarpanam.jsx`: SELECT/UPDATE/DELETE `samarpanam_nominations`
-- `AdminPeopleDirectory.jsx`: SELECT `volunteers`, `event_registrations`, `kiva_registrations`, `projects` (client-side Sangh/location normalization, deduplication, and 3-sheet Excel export)
+- `AdminPeopleDirectory.jsx`: SELECT `volunteers`, `event_registrations`, `kiva_registrations`, `projects` (client-side Sangh/location normalization, deduplication, and 3-sheet Excel export with `Birthday`)
+- `AdminVolunteerEvaluation.jsx`: Cross-Pod volunteer evaluation aggregator (`volunteerEvaluation.js` across `volunteers`, `projects`, `project_volunteers`, `timesheets`, `tasks`, `blog_knowledge_*`, `digital_jinshasan_*`, `spiritual_task_assignments`) + Excel export
+- `AdminBirthdays.jsx`: SELECT `volunteers`, `projects`, `event_registrations` (`Reflect`, `Reconnect`, `Veer-Vanshaj`) with date picker, WhatsApp notification links (`wa.me`), and Excel export
 
 ---
 

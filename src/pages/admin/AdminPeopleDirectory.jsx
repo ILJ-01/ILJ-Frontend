@@ -59,13 +59,13 @@ export default function AdminPeopleDirectory() {
         supabase
           .from("volunteers")
           .select(
-            "id, ilj_id, first_name, middle_name, last_name, gender, age, mobile_number, email, address_line1, address_line2, city, district, state, pincode, sangh_name, designation, activity_status, created_at"
+            "id, ilj_id, first_name, middle_name, last_name, gender, age, dob, mobile_number, email, address_line1, address_line2, city, district, state, pincode, sangh_name, designation, activity_status, created_at"
           )
           .order("first_name", { ascending: true }),
         supabase
           .from("event_registrations")
           .select(
-            "id, project_id, full_name, whatsapp_number, mobile_number, email, gender, age, address, sangh_name, created_at"
+            "id, project_id, full_name, whatsapp_number, mobile_number, email, gender, age, dob, address, sangh_name, created_at"
           )
           .order("created_at", { ascending: false }),
         supabase
@@ -237,6 +237,9 @@ export default function AdminPeopleDirectory() {
         Email: sanitizeSpreadsheetCell(item.email || ""),
         Gender: sanitizeSpreadsheetCell(item.gender || ""),
         Age: item.age || "",
+        Birthday: sanitizeSpreadsheetCell(
+          item.dob ? new Date(item.dob).toLocaleDateString("en-IN") : ""
+        ),
         "Normalized Location": sanitizeSpreadsheetCell(item.normalizedLocation),
         Pincode: sanitizeSpreadsheetCell(item.pincode || ""),
         "Cleaned Raw Address": sanitizeSpreadsheetCell(item.rawAddress || ""),
@@ -268,6 +271,7 @@ export default function AdminPeopleDirectory() {
         { wch: 28 },
         { wch: 10 },
         { wch: 8 },
+        { wch: 14 },
         { wch: 28 },
         { wch: 10 },
         { wch: 44 },

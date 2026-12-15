@@ -1,5 +1,16 @@
 # Session Change Log
 
+## 2026-12-15 (Part 3) — Common Create Ticket, Pod Volunteer Filter, Cross-Pod Volunteer Evaluation & Birthdays
+- **Common Ticket Creation & Pod-Wise Volunteer Selection (`src/lib/podVolunteerFilter.js`, `src/components/PodVolunteerSelect.jsx`, `src/components/CommonCreateTicketModal.jsx`, `DashboardLayout.jsx`, `AdminDashboard.jsx`, `BlogKnowledgeHub.jsx`, `DigitalJinshasanHub.jsx`, `TicketFormModal.jsx`):**
+  - Added a global **Create Ticket** button in both the Volunteer/Pod Dashboard header (`DashboardLayout.jsx`) and Admin toolbar (`AdminDashboard.jsx`) that opens `CommonCreateTicketModal` to choose a Pod (`Blog & Knowledge`, `Digital Jinshasan`, `Jainific`) and launch its dedicated ticket creation form/workflow.
+  - Added `PodVolunteerSelect` grouping Pod-relevant categories first (`Content Writing, Research` for Blog & Knowledge; `Marketing, Public Speaking, Graphics, Photography` for Digital Jinshasan; `Event Management, Public Speaking, Photography` for Jainific) with an **+ Others** toggle to show volunteers from remaining categories.
+- **Cross-Pod Volunteer Evaluation (`src/lib/volunteerEvaluation.js`, `src/components/VolunteerEvaluationSummary.jsx`, `src/pages/admin/AdminVolunteerEvaluation.jsx`, `ProfilePage.jsx`, `AdminDashboard.jsx`, `DigitalJinshasanHub.jsx`):**
+  - Moved Volunteer Contributions out of Digital Jinshasan (`DigitalJinshasanHub.jsx`, removing `VolunteerContributionsView.jsx`) into a standalone **Volunteer Evaluation** Admin tab (`AdminVolunteerEvaluation.jsx`) aggregating total projects/pods, Pod-wise contributions, total approved/logged hours, individual activity star ratings & feedback across all ILJ Pods, and Excel export.
+  - Added `SingleVolunteerEvaluationCard` and **Overall Average Star Rating** to both each volunteer's `ProfilePage.jsx` and the Admin `selectedVolunteer` profile modal in `AdminDashboard.jsx`.
+- **Birthdays Section & Volunteer Excel Exports (`src/pages/admin/AdminBirthdays.jsx`, `AdminDashboard.jsx`, `AdminPeopleDirectory.jsx`, `personNormalization.js`, `TeamLeaderHub.jsx`, `KalyanMitraHub.jsx`, `MasterSheet.jsx`):**
+  - Added **Birthdays** Admin tab (`AdminBirthdays.jsx`) merging birthday data from `volunteers` plus Reflect (`PRJ-008-02`), Reconnect (`PRJ-008-01`), and Veer-Vanshaj (`PRJ-002`) registrations, defaulting to Today's Birthdays with a date selector (and Whole Month / All views), source filter, **Notify via WhatsApp** links, and Excel export.
+  - Added the **Birthday** column to volunteer Excel/CSV exports in `AdminDashboard.jsx`, `AdminPeopleDirectory.jsx`, `TeamLeaderHub.jsx`, `KalyanMitraHub.jsx`, and `MasterSheet.jsx`.
+
 ## 2026-12-15 (Part 2) — Backup Workflow Fix (`monthly_backup.yml`)
 - Fixed `Automated Database Backup` failure (`git add backups/*.sql` blocked by `.gitignore` with exit code 1) and Node 20 deprecation warning:
   - Upgraded `actions/checkout@v4` → `actions/checkout@v6` and reduced permissions from `contents: write` → `contents: read`.

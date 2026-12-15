@@ -2,10 +2,11 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
     Home, Calendar, CheckSquare, Clock, User, LogOut,
-    Menu, X, Bell, Briefcase, FileText, Shield, Heart, Lightbulb, Activity, FolderOpen, Users, BookOpen, Film
+    Menu, X, Bell, Briefcase, FileText, Shield, Heart, Lightbulb, Activity, FolderOpen, Users, BookOpen, Film, Ticket
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import CommonCreateTicketModal from "@/components/CommonCreateTicketModal";
 
 export default function DashboardLayout({ children }) {
     const [isOpen, setIsOpen] = useState(true);
@@ -17,6 +18,7 @@ export default function DashboardLayout({ children }) {
     const [showNotifications, setShowNotifications] = useState(false);
     const [hasBlogTickets, setHasBlogTickets] = useState(false);
     const [hasDjActivities, setHasDjActivities] = useState(false);
+    const [showCreateTicketModal, setShowCreateTicketModal] = useState(false);
 
     useEffect(() => {
         const handleResize = () => {
@@ -219,7 +221,15 @@ export default function DashboardLayout({ children }) {
                         </h1>
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => setShowCreateTicketModal(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ae2b2b] hover:bg-[#8b1e1e] text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap"
+                        >
+                            <Ticket className="h-4 w-4" />
+                            <span>Create Ticket</span>
+                        </button>
                         <div className="relative">
                             <button
                                 onClick={() => setShowNotifications(!showNotifications)}
@@ -293,6 +303,11 @@ export default function DashboardLayout({ children }) {
                     {children}
                 </main>
             </div>
+
+            <CommonCreateTicketModal
+                open={showCreateTicketModal}
+                onOpenChange={setShowCreateTicketModal}
+            />
         </div>
     );
 }

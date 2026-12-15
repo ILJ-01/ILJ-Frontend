@@ -6,9 +6,11 @@ import { format } from 'date-fns';
 import {
     User, Mail, Phone, MapPin, Briefcase,
     GraduationCap, Heart, Shield, Award, Sparkles, Layers,
-    Calendar, CheckCircle2, RotateCw, Edit2, Save, Clock
+    Calendar, CheckCircle2, RotateCw, Edit2, Save, Clock, Star
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SingleVolunteerEvaluationCard } from '@/components/VolunteerEvaluationSummary';
+import { fetchCrossPodEvaluationData, computeVolunteerEvaluationSummaries } from '@/lib/volunteerEvaluation';
 
 // Badge3D Component
 const Badge3D = ({ user }) => {
@@ -146,6 +148,8 @@ export default function ProfilePage() {
 
     const [saving, setSaving] = useState(false);
     const [stats, setStats] = useState({ totalHours: 0, stcScore: 0 });
+    const [evaluationSummary, setEvaluationSummary] = useState(null);
+    const [loadingEval, setLoadingEval] = useState(false);
     const [kalyamMitraDetails, setKalyamMitraDetails] = useState(null);
     const [guidanceLeaders, setGuidanceLeaders] = useState([]);
 
@@ -249,6 +253,16 @@ export default function ProfilePage() {
             fetchStats();
             fetchKalyanMitraDetails(user.kalyan_mitra);
             fetchGuidanceLeaders();
+            setLoadingEval(true);
+            fetchCrossPodEvaluationData({ volunteerId: user.id })
+                .then((raw) => {
+                    const list = computeVolunteerEvaluationSummaries(raw);
+                    setEvaluationSummary(list[0] || null);
+                })
+                .catch((err) => {
+                    console.error('Error loading profile evaluation:', err);
+                })
+                .finally(() => setLoadingEval(false));
             setFormData({
                 // Personal
                 first_name: user.first_name || "",
@@ -412,14 +426,27 @@ export default function ProfilePage() {
 
                     <div className="bg-white rounded-xl shadow-md border-none overflow-hidden">
                         <div className="p-4 border-b border-gray-100 bg-gray-50"><h3 className="text-lg font-serif font-bold text-gray-800">Quick Stats</h3></div>
-                        <div className="p-4 grid grid-cols-2 gap-4">
-                            <div className="bg-[#ae2b2b]/5 p-4 rounded-xl text-center border border-[#ae2b2b]/10">
-                                <p className="text-2xl font-bold text-[#ae2b2b]">{stats.totalHours}</p>
-                                <p className="text-xs text-gray-500 uppercase tracking-wide mt-1">Total Hours</p>
+                        <div className="p-4 grid grid-cols-3 gap-3">
+                            <div className="bg-[#ae2b2b]/5 p-3.5 rounded-xl text-center border border-[#ae2b2b]/10">
+                                <p className="text-xl sm:text-2xl font-bold text-[#ae2b2b]">{stats.totalHours}</p>
+                                <p className="text-[11px] text-gray-500 uppercase tracking-wide mt-1">Total Hours</p>
                             </div>
-                            <div className="bg-gray-50 p-4 rounded-xl text-center border border-gray-200">
-                                <p className="text-2xl font-bold text-gray-800">{stats.stcScore}</p>
-                                <p className="text-xs text-gray-500 uppercase tracking-wide mt-1">STC Score</p>
+                            <div className="bg-gray-50 p-3.5 rounded-xl text-center border border-gray-200">
+                                <p className="text-xl sm:text-2xl font-bold text-gray-800">{stats.stcScore}</p>
+                                <p className="text-[11px] text-gray-500 uppercase tracking-wide mt-1">STC Score</p>
+                            </div>
+                            <div className="bg-amber-50 p-3.5 rounded-xl text-center border border-amber-200">
+                                <p className="text-xl sm:text-2xl font-bold text-amber-700 inline-flex items-center justify-center gap-1">
+                                    {evaluationSummary?.overallAvgRating ? (
+                                        <>
+                                            {evaluationSummary.overallAvgRating.toFixed(1)}
+                                            <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                                        </>
+                                    ) : (
+                                        '—'
+                                    )}
+                                </p>
+                                <p className="text-[11px] text-gray-500 uppercase tracking-wide mt-1">Avg Rating</p>
                             </div>
                         </div>
                     </div>
@@ -758,6 +785,11 @@ export default function ProfilePage() {
                                 </div>
                             </motion.div>
                         )}
+
+                        <SingleVolunteerEvaluationCard
+                            summary={evaluationSummary}
+                            loading={loadingEval}
+                        />
                         
                     </div>
                 </div>

@@ -10,10 +10,12 @@ import {
 import { ArrowUp, ArrowDown, X, CheckCircle2, HelpCircle, MinusCircle } from "lucide-react";
 import {
   DIGITAL_JINSHASAN_ACTIVITIES,
+  DIGITAL_JINSHASAN_PROJECT_CODE,
   DIGITAL_JINSHASAN_PROJECT_ID,
   REQUIREMENT_STATUSES,
 } from "@/lib/digitalJinshasanUtils";
 import { sanitizeExternalUrl } from "@/lib/security";
+import PodVolunteerSelect from "@/components/PodVolunteerSelect";
 
 function buildDefaultActivitiesState(existingActivities = [], defaultReviewerId = "") {
   const byKey = Object.fromEntries(
@@ -416,46 +418,40 @@ export default function TicketFormModal({
                           <label className="block text-[11px] font-semibold text-gray-600 mb-1">
                             Preparer <span className="text-[#ae2b2b]">*</span>
                           </label>
-                          <select
+                          <PodVolunteerSelect
+                            volunteers={volunteers}
+                            podCode={DIGITAL_JINSHASAN_PROJECT_CODE}
                             required
+                            compact
                             value={act.preparer_id}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               updateActivity(act.activity_key, {
-                                preparer_id: e.target.value,
+                                preparer_id: val,
                               })
                             }
+                            placeholder="Select Preparer"
                             className="w-full px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-[#ae2b2b]"
-                          >
-                            <option value="">Select Preparer</option>
-                            {volunteers.map((v) => (
-                              <option key={v.id} value={v.id}>
-                                {v.first_name} {v.last_name} ({v.ilj_id})
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </div>
 
                         <div>
                           <label className="block text-[11px] font-semibold text-gray-600 mb-1">
                             Reviewer <span className="text-[#ae2b2b]">*</span>
                           </label>
-                          <select
+                          <PodVolunteerSelect
+                            volunteers={volunteers}
+                            podCode={DIGITAL_JINSHASAN_PROJECT_CODE}
                             required
+                            compact
                             value={act.reviewer_id}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               updateActivity(act.activity_key, {
-                                reviewer_id: e.target.value,
+                                reviewer_id: val,
                               })
                             }
+                            placeholder="Select Reviewer"
                             className="w-full px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg bg-white focus:outline-none focus:border-[#ae2b2b]"
-                          >
-                            <option value="">Select Reviewer</option>
-                            {volunteers.map((v) => (
-                              <option key={v.id} value={v.id}>
-                                {v.first_name} {v.last_name} ({v.ilj_id})
-                              </option>
-                            ))}
-                          </select>
+                          />
                         </div>
 
                         <div>

@@ -756,6 +756,7 @@ export function buildUnifiedPeopleDirectory({
       email,
       gender: cleanText(v.gender),
       age: v.age ?? "",
+      dob: cleanText(v.dob),
       normalizedLocation: loc.normalizedLocation,
       rawAddress: loc.rawAddress,
       pincode: loc.pincode || cleanText(v.pincode),
@@ -797,6 +798,7 @@ export function buildUnifiedPeopleDirectory({
       email,
       gender: cleanText(er.gender),
       age: er.age ?? "",
+      dob: cleanText(er.dob),
       normalizedLocation: loc.normalizedLocation,
       rawAddress: loc.rawAddress,
       pincode: loc.pincode,
@@ -826,6 +828,7 @@ export function buildUnifiedPeopleDirectory({
       email: "",
       gender: "",
       age: "",
+      dob: "",
       normalizedLocation: "Not Mentioned",
       rawAddress: "",
       pincode: "",
@@ -887,6 +890,7 @@ export function buildUnifiedPeopleDirectory({
         email: rec.email,
         gender: rec.gender,
         age: rec.age,
+        dob: rec.dob,
         normalizedLocation: rec.normalizedLocation,
         rawAddress: rec.rawAddress,
         pincode: rec.pincode,
@@ -914,6 +918,7 @@ export function buildUnifiedPeopleDirectory({
       if (!existing.email && rec.email) existing.email = rec.email;
       if (!existing.gender && rec.gender) existing.gender = rec.gender;
       if (!existing.age && rec.age) existing.age = rec.age;
+      if (!existing.dob && rec.dob) existing.dob = rec.dob;
 
       const betterLoc = pickBetterLocation(
         existing.normalizedLocation,

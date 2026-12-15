@@ -9,7 +9,7 @@ import {
     Search, Filter, LogOut, MapPin, Mail, Phone,
     X, User, Briefcase, Heart, BookOpen, Plus, LayoutGrid, Users,
     Calendar, CheckSquare, Clock, Menu, Trash2, Shield, Award, TrendingUp, Download, Ticket, Lightbulb, Activity,
-    Ban, AlertTriangle, CheckCircle2, Film, Layers
+    Ban, AlertTriangle, CheckCircle2, Film, Layers, Star, Cake
 } from 'lucide-react';
 
 import AdminTasks from './admin/AdminTasks';
@@ -24,6 +24,11 @@ import AdminSamarpanam from './admin/AdminSamarpanam';
 import BlogKnowledgeHub from './dashboard/BlogKnowledgeHub';
 import DigitalJinshasanHub from '@/pages/dashboard/DigitalJinshasanHub';
 import AdminPeopleDirectory from '@/pages/admin/AdminPeopleDirectory';
+import AdminVolunteerEvaluation from '@/pages/admin/AdminVolunteerEvaluation';
+import AdminBirthdays from '@/pages/admin/AdminBirthdays';
+import CommonCreateTicketModal from '@/components/CommonCreateTicketModal';
+import { SingleVolunteerEvaluationCard } from '@/components/VolunteerEvaluationSummary';
+import { fetchCrossPodEvaluationData, computeVolunteerEvaluationSummaries } from '@/lib/volunteerEvaluation';
 
 const RANKS = [
     { title: "Volunteer", minHours: 0, minSTC: 0, order: 0 },
@@ -50,6 +55,9 @@ const AdminDashboard = () => {
     const [selectedLevelFilter, setSelectedLevelFilter] = useState('');
     const [showFilters, setShowFilters] = useState(false);
     const [selectedVolunteer, setSelectedVolunteer] = useState(null);
+    const [selectedVolEval, setSelectedVolEval] = useState(null);
+    const [loadingSelectedVolEval, setLoadingSelectedVolEval] = useState(false);
+    const [showCreateTicketModal, setShowCreateTicketModal] = useState(false);
     const [filters, setFilters] = useState({ district: '', skills: '', volunteering_preference1: '' });
     const [options, setOptions] = useState({ districts: [], preferences: [], skills: [] });
     const [authLoading, setAuthLoading] = useState(true);
@@ -63,6 +71,33 @@ const AdminDashboard = () => {
     useEffect(() => {
         sessionStorage.setItem('adminActiveTab', activeTab);
     }, [activeTab]);
+
+    // Fetch cross-pod evaluation summary when opening a volunteer profile modal
+    useEffect(() => {
+        if (!selectedVolunteer?.id) {
+            setSelectedVolEval(null);
+            setLoadingSelectedVolEval(false);
+            return;
+        }
+        let cancelled = false;
+        setLoadingSelectedVolEval(true);
+        fetchCrossPodEvaluationData({ volunteerId: selectedVolunteer.id })
+            .then((raw) => {
+                if (cancelled) return;
+                const list = computeVolunteerEvaluationSummaries(raw);
+                setSelectedVolEval(list[0] || null);
+            })
+            .catch((err) => {
+                console.error('Error loading volunteer evaluation:', err);
+                if (!cancelled) setSelectedVolEval(null);
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingSelectedVolEval(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedVolunteer?.id]);
 
     useEffect(() => {
         if (contextAuthLoading) return;
@@ -188,6 +223,7 @@ const AdminDashboard = () => {
                 Mobile: v.mobile_number,
                 Gender: v.gender,
                 Age: v.age,
+                Birthday: v.dob ? new Date(v.dob).toLocaleDateString('en-IN') : 'N/A',
                 District: v.district,
                 City: v.city,
                 State: v.state,
@@ -484,6 +520,8 @@ const AdminDashboard = () => {
                             {[
                                 { id: 'volunteers', label: 'Volunteers', icon: Users },
                                 { id: 'people-directory', label: 'All People & Data', icon: Layers },
+                                { id: 'volunteer-evaluation', label: 'Volunteer Evaluation', icon: Star },
+                                { id: 'birthdays', label: 'Birthdays', icon: Cake },
                                 { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
                                 { id: 'projects', label: 'Pods', icon: LayoutGrid },
                                 { id: 'blog-knowledge', label: 'Blog & Knowledge', icon: BookOpen },
@@ -541,6 +579,14 @@ const AdminDashboard = () => {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        {/* Create Ticket Button */}
+                        <button
+                            onClick={() => setShowCreateTicketModal(true)}
+                            className="flex items-center gap-2 bg-[#ae2b2b] text-white px-4 py-2 rounded-lg hover:bg-[#8b1e1e] transition-all shadow-md font-semibold text-sm whitespace-nowrap"
+                        >
+                            <Ticket className="h-4 w-4" /> Create Ticket
+                        </button>
+
                         {/* Export Button */}
                         <button
                             onClick={handleExport}
@@ -556,6 +602,12 @@ const AdminDashboard = () => {
                             </button>
                             <button onClick={() => setActiveTab('people-directory')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'people-directory' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Layers className="h-4 w-4" /> All People &amp; Data
+                            </button>
+                            <button onClick={() => setActiveTab('volunteer-evaluation')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'volunteer-evaluation' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                                <Star className="h-4 w-4" /> Volunteer Evaluation
+                            </button>
+                            <button onClick={() => setActiveTab('birthdays')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'birthdays' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                                <Cake className="h-4 w-4" /> Birthdays
                             </button>
                             <button onClick={() => setActiveTab('kalyan_mitras')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'kalyan_mitras' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Users className="h-4 w-4" /> Kalyan Mitras
@@ -921,7 +973,23 @@ const AdminDashboard = () => {
                         <AdminPeopleDirectory />
                     </div>
                 )}
+                {activeTab === 'volunteer-evaluation' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminVolunteerEvaluation />
+                    </div>
+                )}
+                {activeTab === 'birthdays' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminBirthdays />
+                    </div>
+                )}
             </main>
+
+            <CommonCreateTicketModal
+                open={showCreateTicketModal}
+                onOpenChange={setShowCreateTicketModal}
+                isAdminContext
+            />
 
             {/* Volunteer Modal (Same as before) */}
             {selectedVolunteer && (
@@ -1045,6 +1113,13 @@ const AdminDashboard = () => {
                                     <DetailItem label="Dharmik Studies" value={selectedVolunteer.dharmik_studies} />
                                     <DetailItem label="Referred By" value={selectedVolunteer.referred_by} />
                                 </div>
+                            </section>
+
+                            <section className="md:col-span-2">
+                                <SingleVolunteerEvaluationCard
+                                    summary={selectedVolEval}
+                                    loading={loadingSelectedVolEval}
+                                />
                             </section>
 
                             <section className="md:col-span-2 bg-gray-50 p-4 rounded-xl border border-gray-200">

@@ -6,7 +6,6 @@ import { sanitizeExternalUrl, getSafeErrorMessage } from "@/lib/security";
 import TicketFormModal from "@/components/digital-jinshasan/TicketFormModal";
 import ActivityApproveModal from "@/components/digital-jinshasan/ActivityApproveModal";
 import FinalQcHandoverModal from "@/components/digital-jinshasan/FinalQcHandoverModal";
-import VolunteerContributionsView from "@/components/digital-jinshasan/VolunteerContributionsView";
 import {
   DIGITAL_JINSHASAN_PROJECT_ID,
   DIGITAL_JINSHASAN_PROJECT_CODE,
@@ -49,7 +48,6 @@ import {
   ArrowRightCircle,
   RotateCcw,
   Download,
-  Award,
   ShieldCheck,
 } from "lucide-react";
 
@@ -77,7 +75,6 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
   const [tickets, setTickets] = useState([]);
   const [activities, setActivities] = useState([]);
   const [feedbacks, setFeedbacks] = useState([]);
-  const [timesheets, setTimesheets] = useState([]);
   const [volunteers, setVolunteers] = useState([]);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -104,7 +101,7 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
     );
   }, [user, adminMode, projects]);
 
-  const [activeTab, setActiveTab] = useState("preparer"); // 'head' | 'preparer' | 'reviewer' | 'contributions'
+  const [activeTab, setActiveTab] = useState("preparer"); // 'head' | 'preparer' | 'reviewer'
   const [hasInitializedTab, setHasInitializedTab] = useState(false);
 
   // Filters
@@ -145,7 +142,6 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
         feedbackRes,
         volunteersRes,
         projectsRes,
-        timesheetsRes,
       ] = await Promise.all([
         supabase
           .from("digital_jinshasan_tickets")
@@ -159,7 +155,7 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
         supabase
           .from("volunteers")
           .select(
-            "id, ilj_id, first_name, last_name, mobile_number, email, activity_status"
+            "id, ilj_id, first_name, last_name, mobile_number, email, activity_status, volunteering_preference1, volunteering_preference2, volunteering_preference3"
           )
           .neq("activity_status", "Suspended")
           .order("first_name", { ascending: true }),
@@ -168,12 +164,6 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
           .select("id, project_code, title, manager_id, sub_head_ids, status")
           .neq("status", "archived")
           .order("title", { ascending: true }),
-        supabase
-          .from("timesheets")
-          .select(
-            "id, volunteer_id, project_id, role, hours, work_mode, description, status, date_worked"
-          )
-          .order("date_worked", { ascending: false }),
       ]);
 
       if (ticketsRes.error) throw ticketsRes.error;
@@ -184,7 +174,6 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
       setFeedbacks(feedbackRes.data || []);
       setVolunteers(volunteersRes.data || []);
       setProjects(projectsRes.data || []);
-      setTimesheets(timesheetsRes.data || []);
     } catch (err) {
       console.error("Error loading Digital Jinshasan Pod data:", err?.message || err);
     } finally {
@@ -1125,21 +1114,19 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {activeTab !== "contributions" && (
-            <button
-              onClick={handleExportTicketsExcel}
-              disabled={
-                activeTab === "head"
-                  ? displayedTickets.length === 0
-                  : displayedActivities.length === 0
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-sm font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              title="Export tickets and activity details to Excel"
-            >
-              <Download className="h-4 w-4 text-emerald-600" />
-              Export Excel
-            </button>
-          )}
+          <button
+            onClick={handleExportTicketsExcel}
+            disabled={
+              activeTab === "head"
+                ? displayedTickets.length === 0
+                : displayedActivities.length === 0
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-sm font-medium transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Export tickets and activity details to Excel"
+          >
+            <Download className="h-4 w-4 text-emerald-600" />
+            Export Excel
+          </button>
           <button
             onClick={fetchAllData}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 text-sm font-medium transition cursor-pointer"
@@ -1235,20 +1222,6 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
             Reviewer Queue ({myReviewerActivities.length})
           </button>
         )}
-
-        {isHeadOrSubhead && (
-          <button
-            onClick={() => setActiveTab("contributions")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer ${
-              activeTab === "contributions"
-                ? "bg-[#ae2b2b] text-white shadow-sm"
-                : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
-            }`}
-          >
-            <Award className="h-4 w-4" />
-            Volunteer Contributions
-          </button>
-        )}
       </div>
 
       {/* KPI Cards on Pod Head Dashboard */}
@@ -1296,7 +1269,7 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
       )}
 
       {/* Highlighted Ticket Banner */}
-      {highlightedTicketId && activeTab !== "contributions" && (
+      {highlightedTicketId && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs text-blue-800">
           <span>Showing linked ticket from notification.</span>
           <button
@@ -1308,21 +1281,8 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
         </div>
       )}
 
-      {/* Contributions View */}
-      {activeTab === "contributions" && isHeadOrSubhead ? (
-        <VolunteerContributionsView
-          tickets={tickets}
-          activities={activities}
-          feedbacks={feedbacks}
-          timesheets={timesheets}
-          volunteersMap={volunteersMap}
-          projectsMap={projectsMap}
-          onToast={showToast}
-        />
-      ) : (
-        <>
-          {/* Search & Filters */}
-          <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
+      {/* Search & Filters */}
+      <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
             <div className="relative flex-1">
               <Search className="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -2063,8 +2023,6 @@ export default function DigitalJinshasanHub({ adminMode = false }) {
                 })}
               </div>
             ))}
-        </>
-      )}
 
       {/* Modals */}
       <TicketFormModal

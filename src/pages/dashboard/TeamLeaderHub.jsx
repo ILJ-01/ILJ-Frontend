@@ -339,6 +339,7 @@ export default function TeamLeaderHub() {
                 Mobile: v.mobile_number,
                 Gender: v.gender,
                 Age: v.age,
+                Birthday: v.dob ? new Date(v.dob).toLocaleDateString('en-IN') : 'N/A',
                 District: v.district,
                 City: v.city,
                 State: v.state,

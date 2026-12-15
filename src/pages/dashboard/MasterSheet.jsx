@@ -99,12 +99,13 @@ const MasterSheet = () => {
     }, [volunteers, searchTerm, filterStatus, filterDesignation, filterLocation, filterMode, filterKalyanMitra, activeTab, projects]);
 
     const exportToCSV = () => {
-        const headers = ["Volunteer ID", "Name", "Email", "Phone", "New/Existing", "Preferred Pod", "Assigned Pod", "Onboarding Status", "Activity Status"];
+        const headers = ["Volunteer ID", "Name", "Email", "Phone", "Birthday", "New/Existing", "Preferred Pod", "Assigned Pod", "Onboarding Status", "Activity Status"];
         const rows = filteredVolunteers.map(v => [
             v.ilj_id || '',
             `${v.first_name} ${v.last_name}`.trim(),
             v.email,
             v.mobile_number,
+            v.dob ? new Date(v.dob).toLocaleDateString('en-IN') : '',
             determineNewOrExisting(v.created_at),
             v.volunteering_preference1 || '',
             v.assigned_pod || '',

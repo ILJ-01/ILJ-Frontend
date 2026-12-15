@@ -55,6 +55,7 @@ export default function KalyanMitraHub() {
             Mobile: vol.mobile_number,
             Gender: vol.gender,
             Age: vol.age,
+            Birthday: vol.dob ? new Date(vol.dob).toLocaleDateString('en-IN') : 'N/A',
             District: vol.district,
             City: vol.city,
             State: vol.state,

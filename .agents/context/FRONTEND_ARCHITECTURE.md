@@ -65,6 +65,8 @@ src/
 │   ├── blogPodUtils.js               # Blog & Knowledge Pod WhatsApp, ticket & Excel export helpers
 │   ├── digitalJinshasanUtils.js      # Digital Jinshasan Pod activities, 6x5 criteria, WhatsApp & Excel helpers
 │   ├── personNormalization.js        # Sangh, location/address & phone/email normalization + unified directory merge
+│   ├── podVolunteerFilter.js         # Pod-wise relevant volunteering category mappings & Common Create Ticket configs
+│   ├── volunteerEvaluation.js        # Cross-Pod volunteer evaluation aggregator & Excel export helper
 │   └── utils.js                      # Utility (cn helper from shadcn/ui)
 │
 ├── data/
@@ -84,8 +86,7 @@ src/
 │   ├── digital-jinshasan/
 │   │   ├── ActivityApproveModal.jsx  # 6-activity dynamic 5-star approval modal
 │   │   ├── FinalQcHandoverModal.jsx  # Final QC & pod closure/handover modal
-│   │   ├── TicketFormModal.jsx       # Ticket creation/editing & 6-activity allocation matrix
-│   │   └── VolunteerContributionsView.jsx # Volunteer activity, ratings & hours summary view
+│   │   └── TicketFormModal.jsx       # Ticket creation/editing & 6-activity allocation matrix
 │   ├── ui/                           # shadcn/ui primitives (Radix-based)
 │   │   ├── button.jsx
 │   │   ├── calendar.jsx
@@ -106,6 +107,7 @@ src/
 │   ├── Blog.css                      # Legacy blog styles
 │   ├── BlogDetail.jsx                # Legacy blog detail view (unrouted)
 │   ├── BlogList.jsx                  # Legacy blog listing (unrouted)
+│   ├── CommonCreateTicketModal.jsx   # Dashboard common Create Ticket modal with Pod selector & Pod workflows
 │   ├── Contact.jsx                   # Contact form component
 │   ├── CookieConsent.jsx             # GDPR cookie consent banner
 │   ├── ErrorBoundary.jsx             # React error boundary wrapper
@@ -119,10 +121,12 @@ src/
 │   ├── LoginModal.jsx                # Login/Reset password modal (shadcn Dialog)
 │   ├── Navbar.css                    # Navbar styles
 │   ├── Navbar.jsx                    # Site navigation (responsive with hamburger menu)
+│   ├── PodVolunteerSelect.jsx        # Pod-filtered volunteer select dropdown with Others toggle
 │   ├── ProjectFeedbackSection.jsx    # Project feedback display & submission
 │   ├── Projects.jsx                  # Projects listing grid
 │   ├── ProjectsPage.jsx              # Projects page section
 │   ├── ScrollToTop.jsx               # Resets window scroll on route change
+│   ├── VolunteerEvaluationSummary.jsx # Cross-Pod Volunteer Evaluation Summary & SingleVolunteerEvaluationCard
 │   └── VolunteerForm.jsx             # Volunteer registration form
 │
 ├── pages/
@@ -160,6 +164,7 @@ src/
 │   │
 │   ├── admin/                        # Admin sub-pages (tab content & routed views)
 │   │   ├── AdminAppraisals.jsx
+│   │   ├── AdminBirthdays.jsx          # Combined Birthdays directory (Volunteers + Reflect/Reconnect/Veer-Vanshaj)
 │   │   ├── AdminEventRegistrations.jsx
 │   │   ├── AdminIdeas.jsx
 │   │   ├── AdminInquiries.jsx        # Also routed directly at /admin/inquiries (AdminRoute)
@@ -170,7 +175,8 @@ src/
 │   │   ├── AdminSamarpanam.jsx
 │   │   ├── AdminSTC.jsx
 │   │   ├── AdminTasks.jsx
-│   │   └── AdminTimesheets.jsx
+│   │   ├── AdminTimesheets.jsx
+│   │   └── AdminVolunteerEvaluation.jsx # Central Cross-Pod Volunteer Evaluation tab wrapper
 │   │
 │   └── dashboard/                    # Volunteer dashboard pages (ProtectedRoute / RoleRoute)
 │       ├── AssignedProjectsPage.jsx  # Default /dashboard destination (Pods & Upcoming Events)
