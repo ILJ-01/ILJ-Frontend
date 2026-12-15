@@ -114,6 +114,15 @@ export default function AdminSTC() {
         e.preventDefault();
         setSubmitting(true);
         try {
+            let createdById = user?.id || null;
+            if (!createdById) {
+                const { data: { session } } = await supabase.auth.getSession();
+                const sessionUserId = session?.user?.id;
+                if (sessionUserId && allVolunteers.some((v) => v.id === sessionUserId)) {
+                    createdById = sessionUserId;
+                }
+            }
+
             // 1. Insert Task
             const { data: taskData, error: taskError } = await supabase
                 .from('spiritual_tasks')
@@ -121,7 +130,7 @@ export default function AdminSTC() {
                     title: newTask.title.trim(),
                     description: newTask.description.trim(),
                     assignment_type: newTask.assignType,
-                    created_by: user.id
+                    created_by: createdById
                 })
                 .select()
                 .single();

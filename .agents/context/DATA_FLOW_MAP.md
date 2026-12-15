@@ -210,7 +210,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 | Volunteers | SELECT / UPDATE `volunteers` | Search, filter, edit, PDF/Excel export |
 | Account Lifecycle | RPC `suspend_volunteer`, `reactivate_volunteer`, `terminate_volunteer` | Suspend, reactivate, permanently delete |
 | Projects | SELECT / UPDATE `projects` | View, archive, navigate to `/admin/add-project` or `/admin/edit-project/:id` |
-| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed) |
+| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `AdminPeopleDirectory`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed) |
 
 ### `AdminAddProject.jsx` & `AdminEditProject.jsx`
 | Page | Backend | Details |
@@ -234,6 +234,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 - `AdminKalyanMitras.jsx`: UPDATE `volunteers.kalyan_mitra` + Edge Function `assign-kalyan-mitra`
 - `AdminRevaSessions.jsx` / `AdminKivaSessions.jsx`: CRUD `reva_sessions` / `kiva_sessions` + INSERT `notifications`
 - `AdminSamarpanam.jsx`: SELECT/UPDATE/DELETE `samarpanam_nominations`
+- `AdminPeopleDirectory.jsx`: SELECT `volunteers`, `event_registrations`, `kiva_registrations`, `projects` (client-side Sangh/location normalization, deduplication, and 3-sheet Excel export)
 
 ---
 

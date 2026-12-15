@@ -1,5 +1,12 @@
 # Session Change Log
 
+## 2026-12-15 — Unified Admin People Directory & STC Null-User Fix
+- **Admin Unified People Directory (`src/lib/personNormalization.js`, `src/pages/admin/AdminPeopleDirectory.jsx`, `AdminDashboard.jsx`):**
+  - Added **All People & Data** tab in the Admin Panel combining `volunteers`, `event_registrations`, and `kiva_registrations` in one view with **Unique Persons (Merged)** and **All Raw Records** modes.
+  - Added Sangh and Location/Address normalization (grouping variants like `Malad East` vs `Malad West`, landmark/pincode inference, `Mumbai (Area Not Mentioned)` when only Mumbai is given, and canonical Sangh clustering like `Riddhi Siddhi Jain Sangh`, `Naminath / Rakhi Jain Sangh`, `Chembur Jain Sangh`, etc.), interactive location/Sangh filter pills, detail view preserving raw inputs, test-entry filtering, and 3-sheet Excel export.
+- **STC Task Creation Fix (`src/pages/admin/AdminSTC.jsx`):**
+  - Fixed `Cannot read properties of null (reading 'id')` in `handleCreateTask` when logged in directly via `/admin` without a volunteer `AuthContext` profile (`user === null`).
+
 ## 2026-12-08 (Part 3) — Digital Jinshasan Pod (`PRJ-001`) Ticket Management System
 - **Database (`create_digital_jinshasan_pod_tables` migration):**
   - Created `digital_jinshasan_tickets` (`DJ-001` sequential code trigger, `title`, `topic_description`, `doc_link` Google Drive folder link, `instructions`, `source_ticket_code`, `pods_linked`, `current_pod_index`, `status`, `final_qc_notes`, `handover_notes`), `digital_jinshasan_activities` (6 activity keys with `Required` / `Not Required` / `To Be Decided` status, independent `preparer_id`, `reviewer_id`, `submission_deadline`, `review_deadline`, `workflow_status`, `submitted_at`, `resubmitted_at`, `approved_at`), and `digital_jinshasan_feedback` (per-activity 5-star scores + `criteria_breakdown`).

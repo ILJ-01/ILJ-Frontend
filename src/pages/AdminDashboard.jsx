@@ -9,7 +9,7 @@ import {
     Search, Filter, LogOut, MapPin, Mail, Phone,
     X, User, Briefcase, Heart, BookOpen, Plus, LayoutGrid, Users,
     Calendar, CheckSquare, Clock, Menu, Trash2, Shield, Award, TrendingUp, Download, Ticket, Lightbulb, Activity,
-    Ban, AlertTriangle, CheckCircle2, Film
+    Ban, AlertTriangle, CheckCircle2, Film, Layers
 } from 'lucide-react';
 
 import AdminTasks from './admin/AdminTasks';
@@ -23,6 +23,7 @@ import AdminKalyanMitras from './admin/AdminKalyanMitras';
 import AdminSamarpanam from './admin/AdminSamarpanam';
 import BlogKnowledgeHub from './dashboard/BlogKnowledgeHub';
 import DigitalJinshasanHub from '@/pages/dashboard/DigitalJinshasanHub';
+import AdminPeopleDirectory from '@/pages/admin/AdminPeopleDirectory';
 
 const RANKS = [
     { title: "Volunteer", minHours: 0, minSTC: 0, order: 0 },
@@ -482,6 +483,7 @@ const AdminDashboard = () => {
                         <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
                             {[
                                 { id: 'volunteers', label: 'Volunteers', icon: Users },
+                                { id: 'people-directory', label: 'All People & Data', icon: Layers },
                                 { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
                                 { id: 'projects', label: 'Pods', icon: LayoutGrid },
                                 { id: 'blog-knowledge', label: 'Blog & Knowledge', icon: BookOpen },
@@ -551,6 +553,9 @@ const AdminDashboard = () => {
                         <div className="hidden md:flex bg-gray-200 p-1 rounded-lg items-center overflow-x-auto max-w-full">
                             <button onClick={() => setActiveTab('volunteers')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'volunteers' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Users className="h-4 w-4" /> Volunteers
+                            </button>
+                            <button onClick={() => setActiveTab('people-directory')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'people-directory' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
+                                <Layers className="h-4 w-4" /> All People &amp; Data
                             </button>
                             <button onClick={() => setActiveTab('kalyan_mitras')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'kalyan_mitras' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                                 <Users className="h-4 w-4" /> Kalyan Mitras
@@ -909,6 +914,11 @@ const AdminDashboard = () => {
                 {activeTab === 'digital-jinshasan' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <DigitalJinshasanHub adminMode />
+                    </div>
+                )}
+                {activeTab === 'people-directory' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminPeopleDirectory />
                     </div>
                 )}
             </main>

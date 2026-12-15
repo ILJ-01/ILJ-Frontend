@@ -64,6 +64,7 @@ src/
 │   ├── questionUtils.js              # Question thread & WhatsApp wa.me helpers
 │   ├── blogPodUtils.js               # Blog & Knowledge Pod WhatsApp, ticket & Excel export helpers
 │   ├── digitalJinshasanUtils.js      # Digital Jinshasan Pod activities, 6x5 criteria, WhatsApp & Excel helpers
+│   ├── personNormalization.js        # Sangh, location/address & phone/email normalization + unified directory merge
 │   └── utils.js                      # Utility (cn helper from shadcn/ui)
 │
 ├── data/
@@ -164,6 +165,7 @@ src/
 │   │   ├── AdminInquiries.jsx        # Also routed directly at /admin/inquiries (AdminRoute)
 │   │   ├── AdminKalyanMitras.jsx
 │   │   ├── AdminKivaSessions.jsx
+│   │   ├── AdminPeopleDirectory.jsx  # Unified volunteers & registrations directory with Sangh/location normalization
 │   │   ├── AdminRevaSessions.jsx
 │   │   ├── AdminSamarpanam.jsx
 │   │   ├── AdminSTC.jsx
