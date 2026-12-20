@@ -210,12 +210,12 @@ export default function KusumitUpdhanPage() {
           <picture className="block w-full">
             <source
               media="(min-width: 768px)"
-              srcSet="/kusumit-updhan-banner-desktop.svg"
+              srcSet="/kusumit-updhan-banner-desktop.jpg"
             />
             <img
-              src="/kusumit-updhan-banner-mobile.svg"
+              src="/kusumit-updhan-banner-mobile.jpg"
               alt="Kusumit Updhan — 18 Days Summer Camp Banner"
-              className="w-full h-[300px] sm:h-[320px] md:h-[340px] object-cover"
+              className="w-full h-[380px] sm:h-[340px] md:h-[340px] object-cover object-center"
             />
           </picture>
 
@@ -259,7 +259,7 @@ export default function KusumitUpdhanPage() {
         {!submitted && (
           <div className="bg-white rounded-2xl border border-[#ae2b2b]/15 shadow-sm p-5 sm:p-6 mb-8">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ae2b2b] mb-3">
-              <Sparkles className="h-4 w-4" /> Event Information
+               Event Information
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm text-gray-700">
               <div className="flex items-start gap-2.5">
@@ -724,7 +724,7 @@ export default function KusumitUpdhanPage() {
                     name="application_reference"
                     value={form.application_reference}
                     onChange={handleChange}
-                    placeholder="Reference code or inviter name (optional)"
+                    placeholder=" inviter name (optional)"
                     className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#ae2b2b] focus:ring-2 focus:ring-[#ae2b2b]/15 outline-none text-sm font-medium transition"
                   />
                   <p className="text-xs text-gray-500 mt-1.5">
