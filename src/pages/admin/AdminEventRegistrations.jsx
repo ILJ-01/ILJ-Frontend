@@ -671,7 +671,7 @@ const AdminEventRegistrations = () => {
                                         )}
                                         {selectedReg.application_reference && (
                                             <div className="md:col-span-2">
-                                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Application Reference</p>
+                                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">How Heard About Camp</p>
                                                 <p className="font-medium text-gray-900">{selectedReg.application_reference}</p>
                                             </div>
                                         )}

@@ -43,6 +43,14 @@ const UPDHAN_OPTIONS = [
   { value: "3RD", label: "3RD" },
 ];
 
+const HOW_DID_YOU_KNOW_OPTIONS = [
+  "Social Media",
+  "Friends",
+  "Sahebji",
+  "Banner",
+  "Others",
+];
+
 export default function KusumitUpdhanPage() {
   const [searchParams] = useSearchParams();
   const initialRef = searchParams.get("ref") || "";
@@ -64,6 +72,7 @@ export default function KusumitUpdhanPage() {
     which_updhan: "",
     friends_or_relatives_filled: "",
     application_reference: initialRef,
+    application_reference_other: "",
     emergency_contact_number: "",
   });
 
@@ -133,6 +142,13 @@ export default function KusumitUpdhanPage() {
         data: { publicUrl },
       } = supabase.storage.from("project-gallery").getPublicUrl(filePath);
 
+      const finalSource =
+        form.application_reference === "Others"
+          ? form.application_reference_other.trim()
+            ? `Others: ${form.application_reference_other.trim()}`
+            : "Others"
+          : form.application_reference.trim() || null;
+
       const payload = {
         full_name: form.full_name.trim(),
         father_husband_name: form.father_husband_name.trim(),
@@ -149,7 +165,7 @@ export default function KusumitUpdhanPage() {
         done_paushadh_before: form.done_paushadh_before,
         which_updhan: `Adhaariya (18 Days) - ${form.which_updhan}`,
         friends_or_relatives_filled: form.friends_or_relatives_filled.trim() || null,
-        application_reference: form.application_reference.trim() || null,
+        application_reference: finalSource,
         emergency_contact_number: form.emergency_contact_number.trim() || null,
         payment_screenshot_url: publicUrl,
         deposit_amount: 1000,
@@ -195,6 +211,7 @@ export default function KusumitUpdhanPage() {
       which_updhan: "",
       friends_or_relatives_filled: "",
       application_reference: initialRef,
+      application_reference_other: "",
       emergency_contact_number: "",
     });
     setPaymentScreenshot(null);
@@ -227,11 +244,9 @@ export default function KusumitUpdhanPage() {
                 I Love Jinshasan Presents
               </div>
               <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold font-serif tracking-tight leading-[1.08] text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
-                Kusumit Updhan
+                Kusumit Updhan - Adhaariyu Tap
               </h1>
-              <p className="mt-2 text-base sm:text-xl md:text-2xl text-[#ffe8b3] font-semibold leading-snug drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
-                A summer camp for boys and girls for 18 days
-              </p>
+
 
               <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap items-start gap-2 text-xs sm:text-sm">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#240404]/55 backdrop-blur-xs border border-white/20 text-white font-semibold shadow-sm w-fit">
@@ -259,7 +274,7 @@ export default function KusumitUpdhanPage() {
         {!submitted && (
           <div className="bg-white rounded-2xl border border-[#ae2b2b]/15 shadow-sm p-5 sm:p-6 mb-8">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#ae2b2b] mb-3">
-               Event Information
+              Event Information
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm text-gray-700">
               <div className="flex items-start gap-2.5">
@@ -503,8 +518,8 @@ export default function KusumitUpdhanPage() {
                           type="button"
                           onClick={() => setForm((prev) => ({ ...prev, gender: option }))}
                           className={`py-3 px-4 rounded-xl border text-sm font-bold transition cursor-pointer ${active
-                              ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
-                              : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                            ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
+                            : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
                             }`}
                         >
                           {option}
@@ -545,20 +560,7 @@ export default function KusumitUpdhanPage() {
                   />
                 </div>
 
-                {/* Caste */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                    Caste / જાતિ
-                  </label>
-                  <input
-                    type="text"
-                    name="caste"
-                    value={form.caste}
-                    onChange={handleChange}
-                    placeholder="Enter caste"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#ae2b2b] focus:ring-2 focus:ring-[#ae2b2b]/15 outline-none text-sm font-medium transition"
-                  />
-                </div>
+
 
                 {/* Emergency Contact Number */}
                 <div>
@@ -645,8 +647,8 @@ export default function KusumitUpdhanPage() {
                             setForm((prev) => ({ ...prev, done_paushadh_before: option }))
                           }
                           className={`py-3 px-4 rounded-xl border text-sm font-bold transition cursor-pointer ${active
-                              ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
-                              : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                            ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
+                            : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
                             }`}
                         >
                           {option}
@@ -676,14 +678,14 @@ export default function KusumitUpdhanPage() {
                             setForm((prev) => ({ ...prev, which_updhan: opt.value }))
                           }
                           className={`py-3 px-4 rounded-xl border text-sm font-bold transition cursor-pointer flex items-center justify-center gap-2 ${active
-                              ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
-                              : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                            ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
+                            : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
                             }`}
                         >
                           <span
                             className={`h-4 w-4 rounded border flex items-center justify-center text-[10px] ${active
-                                ? "bg-[#ae2b2b] border-[#ae2b2b] text-white"
-                                : "border-gray-300 bg-white"
+                              ? "bg-[#ae2b2b] border-[#ae2b2b] text-white"
+                              : "border-gray-300 bg-white"
                               }`}
                           >
                             {active ? "✓" : ""}
@@ -713,23 +715,49 @@ export default function KusumitUpdhanPage() {
                   />
                 </div>
 
-                {/* Application Reference */}
+                {/* How did you come to know about this? */}
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
-                    Application reference{" "}
+                  <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">
+                    How did you come to know about this?{" "}
                     <span className="text-gray-400 font-normal lowercase">(optional)</span>
                   </label>
-                  <input
-                    type="text"
-                    name="application_reference"
-                    value={form.application_reference}
-                    onChange={handleChange}
-                    placeholder=" inviter name (optional)"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#ae2b2b] focus:ring-2 focus:ring-[#ae2b2b]/15 outline-none text-sm font-medium transition"
-                  />
-                  <p className="text-xs text-gray-500 mt-1.5">
-                    Optional reference from your invitation link. You may leave it blank or remove it; your application will still be accepted.
-                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+                    {HOW_DID_YOU_KNOW_OPTIONS.map((option) => {
+                      const active = form.application_reference === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              application_reference: active ? "" : option,
+                              application_reference_other: active ? "" : prev.application_reference_other,
+                            }))
+                          }
+                          className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ${
+                            active
+                              ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
+                              : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {form.application_reference === "Others" && (
+                    <div className="mt-3 animate-in fade-in">
+                      <input
+                        type="text"
+                        name="application_reference_other"
+                        value={form.application_reference_other}
+                        onChange={handleChange}
+                        placeholder="Please specify how you came to know about this"
+                        className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-[#ae2b2b] focus:ring-2 focus:ring-[#ae2b2b]/15 outline-none text-sm font-medium transition"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
