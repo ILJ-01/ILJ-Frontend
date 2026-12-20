@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 520" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1600" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4b0d0d" />
+      <stop offset="48%" stop-color="#8f1f1f" />
+      <stop offset="100%" stop-color="#ae2b2b" />
+    </linearGradient>
+    <radialGradient id="sunGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1230 220) rotate(90) scale(300 340)">
+      <stop offset="0%" stop-color="#f7d98c" stop-opacity="0.35" />
+      <stop offset="55%" stop-color="#e8b85b" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#ae2b2b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldLine" x1="0" y1="0" x2="1600" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f3d488" stop-opacity="0" />
+      <stop offset="50%" stop-color="#f3d488" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#f3d488" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="520" fill="url(#bgGrad)" />
+  <rect width="1600" height="520" fill="url(#sunGlow)" />
+
+  <!-- Subtle Mandala Rings on Right -->
+  <g transform="translate(1230 220)" opacity="0.16" stroke="#f6dfa4">
+    <circle r="210" stroke-width="1.5" stroke-dasharray="6 8" />
+    <circle r="170" stroke-width="1" />
+    <circle r="130" stroke-width="1.5" stroke-dasharray="3 6" />
+    <circle r="90" stroke-width="1" />
+  </g>
+
+  <!-- Stylized Jain Temple Shikhar Silhouette on Right -->
+  <g transform="translate(1060 95)" opacity="0.22" fill="#fce8b2">
+    <!-- Central Kalash & Dhwaja -->
+    <path d="M170 15 L170 46" stroke="#fce8b2" stroke-width="3" stroke-linecap="round" />
+    <path d="M170 17 L196 25 L170 33 Z" fill="#fce8b2" />
+    <circle cx="170" cy="52" r="6" />
+    <!-- Main Shikhar -->
+    <path d="M170 62 C142 110 124 175 118 265 L222 265 C216 175 198 110 170 62 Z" />
+    <!-- Side Shikhars -->
+    <path d="M98 145 C82 180 72 220 68 265 L112 265 C110 220 105 180 98 145 Z" />
+    <path d="M242 145 C235 180 230 220 228 265 L272 265 C268 220 258 180 242 145 Z" />
+    <!-- Temple Base & Archway -->
+    <rect x="46" y="265" width="248" height="22" rx="4" />
+    <path d="M30 287 L310 287 L324 330 L16 330 Z" />
+    <path d="M148 330 L148 298 C148 282 192 282 192 298 L192 330 Z" fill="#6b1414" />
+  </g>
+
+  <!-- Floating Lotus Petals -->
+  <g fill="#f7d98c" opacity="0.18">
+    <path d="M960 440 C995 395 1035 395 1070 440 C1035 456 995 456 960 440 Z" />
+    <path d="M1370 420 C1400 385 1435 385 1465 420 C1435 434 1400 434 1370 420 Z" />
+    <path d="M1440 120 C1465 95 1490 95 1515 120 C1490 132 1465 132 1440 120 Z" />
+  </g>
+
+  <!-- Decorative Top & Bottom Gold Hairlines -->
+  <rect x="0" y="24" width="1600" height="1.5" fill="url(#goldLine)" />
+  <rect x="0" y="494" width="1600" height="1.5" fill="url(#goldLine)" />
+</svg>

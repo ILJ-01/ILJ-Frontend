@@ -27,6 +27,7 @@ const LibraryPage = lazy(() => import("./pages/LibraryPage"));
 const LibraryRegistrationPage = lazy(() => import("./pages/LibraryRegistrationPage"));
 const ReflectAskQuestionPage = lazy(() => import("./pages/ReflectAskQuestionPage"));
 const ReconnectRegistrationPage = lazy(() => import("./pages/ReconnectRegistrationPage"));
+const KusumitUpdhanPage = lazy(() => import("./pages/KusumitUpdhanPage"));
 const AskQuestionPage = lazy(() => import("./pages/AskQuestionPage"));
 const SamarpanamPage = lazy(() => import("./pages/SamarpanamPage"));
 const SourceDetailPage = lazy(() => import("./pages/SourceDetailPage"));
@@ -104,6 +105,8 @@ function App() {
               <Route path="/reflect-questions" element={<MainLayout><ReflectAskQuestionPage /></MainLayout>} />
               <Route path="/reflect/ask-question" element={<MainLayout><ReflectAskQuestionPage /></MainLayout>} />
               <Route path="/reconnect-registration" element={<ReconnectRegistrationPage />} />
+              <Route path="/kusumit-updhan" element={<MainLayout><KusumitUpdhanPage /></MainLayout>} />
+              <Route path="/kusumit-updhan-registration" element={<Navigate to="/kusumit-updhan" replace />} />
               <Route path="/ask-question" element={<MainLayout><AskQuestionPage /></MainLayout>} />
               <Route path="/ask-question/:token" element={<MainLayout><AskQuestionPage /></MainLayout>} />
               <Route path="/have-a-question" element={<Navigate to="/ask-question" replace />} />
