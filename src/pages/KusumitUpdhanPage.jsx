@@ -215,27 +215,27 @@ export default function KusumitUpdhanPage() {
             <img
               src="/kusumit-updhan-banner-mobile.jpg"
               alt="Kusumit Updhan — 18 Days Summer Camp Banner"
-              className="w-full h-[380px] sm:h-[340px] md:h-[340px] object-cover object-center"
+              className="w-full h-[410px] sm:h-[370px] md:h-[380px] object-cover object-center"
             />
           </picture>
 
           {/* Crisp Overlaid Event Typography */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#3b0909]/85 via-[#4b0d0d]/65 to-transparent flex items-center">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#240404]/92 via-[#380808]/78 to-[#380808]/30 md:to-transparent flex items-center">
             <div className="p-6 sm:p-10 md:p-12 max-w-2xl text-white">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-sm border border-[#f7d98c]/35 text-[#fce8b2] text-xs font-bold tracking-widest uppercase mb-3">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/40 backdrop-blur-sm border border-[#f7d98c]/50 text-[#ffe8b3] text-xs sm:text-sm font-bold tracking-widest uppercase mb-3.5 shadow-sm">
                 <Sparkles className="h-3.5 w-3.5" />
                 I Love Jinshasan Presents
               </div>
-              <h1 className="text-3xl sm:text-5xl font-bold font-serif tracking-tight leading-tight text-white">
+              <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold font-serif tracking-tight leading-[1.1] text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]">
                 Kusumit Updhan
               </h1>
-              <p className="mt-2 text-base sm:text-xl text-[#fce8b2] font-medium">
+              <p className="mt-2.5 text-lg sm:text-xl md:text-2xl text-[#ffe8b3] font-semibold leading-snug drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
                 A summer camp for boys and girls for 18 days
               </p>
 
-              <div className="mt-5 flex flex-wrap gap-2.5 text-xs sm:text-sm">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-black/25 backdrop-blur-sm border border-white/15 text-white font-semibold">
-                  <CalendarDays className="h-4 w-4 text-[#f7d98c]" />
+              <div className="mt-5 flex flex-wrap gap-2.5 text-sm sm:text-base">
+                <span className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-black/45 backdrop-blur-sm border border-white/25 text-white font-semibold shadow-sm">
+                  <CalendarDays className="h-4 w-4 text-[#f7d98c] shrink-0" />
                   12 May 2027 – 29 May 2027 (18 Days)
                 </span>
                 {safeVenueUrl && (
@@ -243,11 +243,11 @@ export default function KusumitUpdhanPage() {
                     href={safeVenueUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 text-white font-semibold transition"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-black/45 hover:bg-black/60 backdrop-blur-sm border border-white/25 text-white font-semibold shadow-sm transition"
                   >
-                    <MapPin className="h-4 w-4 text-[#f7d98c]" />
+                    <MapPin className="h-4 w-4 text-[#f7d98c] shrink-0" />
                     Piyushpani Parshvnath Jain Temple
-                    <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                    <ExternalLink className="h-3.5 w-3.5 opacity-85 shrink-0" />
                   </a>
                 )}
               </div>
