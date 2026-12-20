@@ -9,7 +9,7 @@ const AdminEventRegistrations = () => {
     const [registrations, setRegistrations] = useState([]);
     const [selectedReg, setSelectedReg] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [expandedProjects, setExpandedProjects] = useState({});
+    const [expandedProjects, setExpandedProjects] = useState({ 'kusumit-updhan': true });
 
     useEffect(() => {
         fetchRegistrations();
@@ -18,19 +18,42 @@ const AdminEventRegistrations = () => {
     const fetchRegistrations = async () => {
         try {
             setLoading(true);
-            const { data, error } = await supabase
-                .from('event_registrations')
-                .select(`
-                    *,
-                    project:project_id (
-                        title,
-                        project_code
-                    )
-                `)
-                .order('created_at', { ascending: false });
+            const [eventRes, kuRes] = await Promise.all([
+                supabase
+                    .from('event_registrations')
+                    .select(`
+                        *,
+                        project:project_id (
+                            title,
+                            project_code
+                        )
+                    `)
+                    .order('created_at', { ascending: false }),
+                supabase
+                    .from('kusumit_updhan_registrations')
+                    .select('*')
+                    .order('created_at', { ascending: false })
+            ]);
 
-            if (error) throw error;
-            setRegistrations(data || []);
+            if (eventRes.error) throw eventRes.error;
+            if (kuRes.error) {
+                console.error('Error fetching Kusumit Updhan registrations:', kuRes.error);
+            }
+
+            const kuMapped = (kuRes.data || []).map((row) => ({
+                ...row,
+                project_id: 'kusumit-updhan',
+                project: {
+                    title: 'Kusumit Updhan (18 Days Summer Camp)',
+                    project_code: 'KU-2027'
+                },
+                whatsapp_number: row.mobile_number,
+                sangh_name: row.native_place,
+                supported_file_url: row.registration_code,
+                _isKusumitUpdhan: true
+            }));
+
+            setRegistrations([...kuMapped, ...(eventRes.data || [])]);
         } catch (error) {
             console.error('Error fetching event registrations:', error);
         } finally {
@@ -85,8 +108,9 @@ const AdminEventRegistrations = () => {
                 }
             }
 
+            const tableName = reg?._isKusumitUpdhan ? 'kusumit_updhan_registrations' : 'event_registrations';
             const { error } = await supabase
-                .from('event_registrations')
+                .from(tableName)
                 .delete()
                 .eq('id', registrationId);
 
@@ -103,9 +127,34 @@ const AdminEventRegistrations = () => {
     const exportToExcel = (project, regs) => {
         const isReflect = project?.project_code === 'PRJ-008-02';
         const isVeerVanshaj = project?.project_code === 'PRJ-002';
+        const isKusumitUpdhan = project?.project_code === 'KU-2027';
         let dataToExport = [];
 
-        if (isReflect) {
+        if (isKusumitUpdhan) {
+            dataToExport = regs.map(r => ({
+                "Registration ID": r.registration_code || 'N/A',
+                "Registration Date": r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB') : 'N/A',
+                "Full Name": r.full_name || 'N/A',
+                "Father / Husband Name": r.father_husband_name || 'N/A',
+                "Age": r.age || 'N/A',
+                "Gender": r.gender || 'N/A',
+                "Mobile Number": r.mobile_number || 'N/A',
+                "Family Member Mobile": r.family_mobile_number || 'N/A',
+                "Emergency Contact": r.emergency_contact_number || 'N/A',
+                "Email": r.email || 'N/A',
+                "Native Place": r.native_place || 'N/A',
+                "Caste": r.caste || 'N/A',
+                "Education": r.education || 'N/A',
+                "Religious Education": r.religious_education || 'N/A',
+                "Done Paushadh Before": r.done_paushadh_before || 'N/A',
+                "Which Updhan": r.which_updhan || 'N/A',
+                "Friends/Relatives Filled": r.friends_or_relatives_filled || 'N/A',
+                "Application Reference": r.application_reference || 'N/A',
+                "Address": r.address || 'N/A',
+                "Deposit Amount": r.deposit_amount ? `₹${r.deposit_amount}` : '₹1000',
+                "Payment Proof Link": r.payment_screenshot_url || 'N/A'
+            }));
+        } else if (isReflect) {
             dataToExport = regs.map(r => ({
                 "Registration ID": r.supported_file_url || 'N/A',
                 "Registration Date": r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB') : 'N/A',
@@ -161,7 +210,7 @@ const AdminEventRegistrations = () => {
 
         const worksheet = XLSX.utils.json_to_sheet(dataToExport);
         const workbook = XLSX.utils.book_new();
-        const sheetName = isReflect ? "Reflect_Registrations" : isVeerVanshaj ? "Veer_Vanshaj" : "Registrations";
+        const sheetName = isKusumitUpdhan ? "Kusumit_Updhan" : isReflect ? "Reflect_Registrations" : isVeerVanshaj ? "Veer_Vanshaj" : "Registrations";
         XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
         
         const safeTitle = (project?.title || 'Event').replace(/[^a-z0-9]/gi, '_').toLowerCase();
@@ -171,7 +220,8 @@ const AdminEventRegistrations = () => {
     const exportToPDF = (project, regs) => {
         const isReflect = project?.project_code === 'PRJ-008-02';
         const isVeerVanshaj = project?.project_code === 'PRJ-002';
-        const doc = new jsPDF((isReflect || isVeerVanshaj) ? 'l' : 'p', 'mm', 'a4');
+        const isKusumitUpdhan = project?.project_code === 'KU-2027';
+        const doc = new jsPDF((isReflect || isVeerVanshaj || isKusumitUpdhan) ? 'l' : 'p', 'mm', 'a4');
         
         const crimson = [174, 43, 43];
         const darkGray = [30, 30, 30];
@@ -206,7 +256,33 @@ const AdminEventRegistrations = () => {
         let tableData = [];
         let columnStyles = {};
 
-        if (isReflect) {
+        if (isKusumitUpdhan) {
+            tableHeaders = [["Reg ID", "Name", "Father/Husband", "Age/Gender", "Mobile", "Native Place", "Religious Edu", "Paushadh", "Updhan", "Address"]];
+            tableData = regs.map(r => [
+                r.registration_code || 'N/A',
+                r.full_name || 'N/A',
+                r.father_husband_name || 'N/A',
+                `${r.age || '-'} / ${r.gender || '-'}`,
+                r.mobile_number || 'N/A',
+                r.native_place || 'N/A',
+                r.religious_education || 'N/A',
+                r.done_paushadh_before || 'N/A',
+                r.which_updhan || 'N/A',
+                r.address || 'N/A'
+            ]);
+            columnStyles = {
+                0: { cellWidth: 16 },
+                1: { cellWidth: 32 },
+                2: { cellWidth: 30 },
+                3: { cellWidth: 20 },
+                4: { cellWidth: 24 },
+                5: { cellWidth: 24 },
+                6: { cellWidth: 28 },
+                7: { cellWidth: 16 },
+                8: { cellWidth: 26 },
+                9: { cellWidth: 'auto' }
+            };
+        } else if (isReflect) {
             tableHeaders = [["Reg ID", "Name", "WhatsApp", "Email", "DOB", "Education", "How Heard", "Instagram ID", "Booked Sessions", "Address"]];
             tableData = regs.map(r => [
                 r.supported_file_url || 'N/A',
@@ -543,7 +619,69 @@ const AdminEventRegistrations = () => {
                             </div>
 
                             {/* Extra specific details */}
-                            {selectedReg.project?.project_code === 'PRJ-008-02' ? (
+                            {selectedReg._isKusumitUpdhan ? (
+                                <div className="border-t border-gray-100 pt-6">
+                                    <h4 className="text-sm font-bold text-gray-800 mb-4 bg-gray-50 p-2 rounded inline-block font-serif">Kusumit Updhan Details</h4>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Father / Husband Name</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.father_husband_name || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Gender</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.gender || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Family Member Mobile</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.family_mobile_number || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Emergency Contact</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.emergency_contact_number || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Native Place (વતન)</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.native_place || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Caste (જાતિ)</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.caste || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Education</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.education || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Religious Education</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.religious_education || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Done Paushadh Before?</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.done_paushadh_before || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Which Updhan</p>
+                                            <p className="font-medium text-gray-900">{selectedReg.which_updhan || 'N/A'}</p>
+                                        </div>
+                                        {selectedReg.friends_or_relatives_filled && (
+                                            <div className="md:col-span-2">
+                                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Friends / Relatives Who Filled Form</p>
+                                                <p className="font-medium text-gray-900">{selectedReg.friends_or_relatives_filled}</p>
+                                            </div>
+                                        )}
+                                        {selectedReg.application_reference && (
+                                            <div className="md:col-span-2">
+                                                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Application Reference</p>
+                                                <p className="font-medium text-gray-900">{selectedReg.application_reference}</p>
+                                            </div>
+                                        )}
+                                        <div>
+                                            <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">Refundable Deposit</p>
+                                            <p className="font-medium text-gray-900">₹{selectedReg.deposit_amount || 1000}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            ) : selectedReg.project?.project_code === 'PRJ-008-02' ? (
                                 <div className="border-t border-gray-100 pt-6">
                                     <h4 className="text-sm font-bold text-gray-800 mb-4 bg-gray-50 p-2 rounded inline-block font-serif">Additional Details (Reflect)</h4>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
