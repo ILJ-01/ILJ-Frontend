@@ -90,3 +90,24 @@ I Love Jinshasan Team`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * Returns the local date as YYYY-MM-DD (used to compare against category date windows)
+ */
+function todayISODate() {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/**
+ * A question category is "live" (offered on the public form) when it is active and
+ * today falls inside its optional [active_from, active_until] window.
+ */
+export function isCategoryLive(category, today = todayISODate()) {
+  if (!category || !category.is_active) return false;
+  if (category.active_from && today < category.active_from) return false;
+  if (category.active_until && today > category.active_until) return false;
+  return true;
+}

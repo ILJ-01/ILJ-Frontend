@@ -992,7 +992,7 @@ export default function Project() {
             {(project.project_code === "PRJ-008-02" || project.project_code === "PRJ-008") && (
               <Button
                 variant="outline"
-                onClick={() => navigate("/reflect-questions")}
+                onClick={() => navigate("/ask-question?category=Reflect")}
                 className="w-full justify-start text-[#ae2b2b] border-[#ae2b2b]/30 bg-[#ae2b2b]/5 hover:bg-[#ae2b2b]/10 font-semibold cursor-pointer"
               >
                 <HelpCircle className="mr-2 h-4 w-4 text-[#ae2b2b]" /> Ask Workshop Question

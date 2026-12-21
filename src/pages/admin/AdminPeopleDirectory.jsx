@@ -1,6 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
-import { buildUnifiedPeopleDirectory } from "@/lib/personNormalization";
+import {
+  buildUnifiedPeopleDirectory,
+  getLocationArea,
+  UNRECOGNISED_LOCATION,
+} from "@/lib/personNormalization";
+import NotifyModal from "@/components/NotifyModal";
 import {
   Dialog,
   DialogContent,
@@ -21,7 +26,18 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  MessageCircle,
+  AlertTriangle,
 } from "lucide-react";
+
+const DEFAULT_NOTIFY_MESSAGE = `Jai Jinendra {name} ji,
+
+Warm greetings from Team I ❤️ Jinshasan (ILJ Foundation).
+
+[Write your message here]
+
+With warm wishes,
+Team I ❤️ Jinshasan`;
 
 function sanitizeSpreadsheetCell(value) {
   if (value === null || value === undefined) return "";
@@ -42,7 +58,9 @@ export default function AdminPeopleDirectory() {
   const [hideTestEntries, setHideTestEntries] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState("all");
-  const [locationFilter, setLocationFilter] = useState("all");
+  // Multiple locations can be selected together (empty = all locations)
+  const [selectedLocations, setSelectedLocations] = useState([]);
+  const [notifyRecipients, setNotifyRecipients] = useState(null);
   const [sanghFilter, setSanghFilter] = useState("all");
   const [showAllLocations, setShowAllLocations] = useState(false);
   const [showAllSanghs, setShowAllSanghs] = useState(false);
@@ -174,8 +192,8 @@ export default function AdminPeopleDirectory() {
       }
 
       if (
-        locationFilter !== "all" &&
-        item.normalizedLocation !== locationFilter
+        selectedLocations.length > 0 &&
+        !selectedLocations.includes(item.normalizedLocation || "Not Mentioned")
       ) {
         return false;
       }
@@ -208,10 +226,48 @@ export default function AdminPeopleDirectory() {
     baseDataset,
     viewMode,
     sourceFilter,
-    locationFilter,
+    selectedLocations,
     sanghFilter,
     searchQuery,
   ]);
+
+  // Area families, e.g. Borivali -> [Borivali (West), Borivali (East), Borivali (Area Not Mentioned)]
+  const areaFamilies = useMemo(() => {
+    const fam = {};
+    locationGroups.forEach((g) => {
+      const area = getLocationArea(g.name);
+      if (!fam[area]) fam[area] = { area, names: [], count: 0 };
+      fam[area].names.push(g.name);
+      fam[area].count += g.count;
+    });
+    return Object.values(fam)
+      .filter((f) => f.names.length > 1)
+      .sort((a, b) => b.count - a.count || a.area.localeCompare(b.area));
+  }, [locationGroups]);
+
+  const toggleLocation = (name) =>
+    setSelectedLocations((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+
+  const toggleAreaFamily = (family) =>
+    setSelectedLocations((prev) => {
+      const allIn = family.names.every((n) => prev.includes(n));
+      if (allIn) return prev.filter((n) => !family.names.includes(n));
+      return [...new Set([...prev, ...family.names])];
+    });
+
+  const needsReviewCount =
+    locationGroups.find((g) => g.name === UNRECOGNISED_LOCATION)?.count || 0;
+
+  const toRecipient = (item) => ({
+    id: viewMode === "unique" ? item.personKey : item.recordId,
+    name: item.fullName,
+    phone: item.phone || item.rawPhone || "",
+    subtitle: [item.normalizedLocation, item.normalizedSangh !== "Not Mentioned" ? item.normalizedSangh : ""]
+      .filter(Boolean)
+      .join(" · "),
+  });
 
   const testEntriesCount = useMemo(
     () =>
@@ -329,6 +385,14 @@ export default function AdminPeopleDirectory() {
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            onClick={() => setNotifyRecipients(filteredList.map(toRecipient))}
+            disabled={filteredList.length === 0}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+            title="Notify everyone in the current filter via WhatsApp"
+          >
+            <MessageCircle className="h-4 w-4" /> Notify filtered ({filteredList.length})
+          </button>
+          <button
             onClick={handleExportExcel}
             disabled={filteredList.length === 0}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition cursor-pointer disabled:opacity-50"
@@ -415,12 +479,12 @@ export default function AdminPeopleDirectory() {
               Locations / Areas ({locationGroups.length})
             </h3>
             <div className="flex items-center gap-2">
-              {locationFilter !== "all" && (
+              {selectedLocations.length > 0 && (
                 <button
-                  onClick={() => setLocationFilter("all")}
+                  onClick={() => setSelectedLocations([])}
                   className="text-xs font-semibold text-[#ae2b2b] hover:underline cursor-pointer"
                 >
-                  Clear filter
+                  Clear ({selectedLocations.length})
                 </button>
               )}
               {locationGroups.length > 12 && (
@@ -443,15 +507,54 @@ export default function AdminPeopleDirectory() {
             </div>
           </div>
 
+          <p className="text-[11px] text-gray-500 -mt-1">
+            Tap several areas to select them together. New registrations are sorted into these areas automatically each time this page loads.
+          </p>
+
+          {areaFamilies.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mr-1">
+                Whole area:
+              </span>
+              {areaFamilies.map((fam) => {
+                const allIn = fam.names.every((n) => selectedLocations.includes(n));
+                return (
+                  <button
+                    key={fam.area}
+                    onClick={() => toggleAreaFamily(fam)}
+                    title={fam.names.join(", ")}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                      allIn
+                        ? "bg-[#ae2b2b]/10 text-[#ae2b2b] border-[#ae2b2b]/40"
+                        : "bg-white text-gray-600 border-dashed border-gray-300 hover:border-[#ae2b2b]/40"
+                    }`}
+                  >
+                    {fam.area} (all {fam.names.length}) · {fam.count}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {needsReviewCount > 0 && (
+            <button
+              onClick={() => setSelectedLocations([UNRECOGNISED_LOCATION])}
+              className="w-full text-left flex items-start gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 cursor-pointer hover:bg-amber-100"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                <strong>{needsReviewCount}</strong> address(es) could not be matched to a known area. Click to review them — share any new area names with the IT team so a sorting rule can be added.
+              </span>
+            </button>
+          )}
+
           <div className="flex flex-wrap gap-1.5">
             {visibleLocations.map((grp) => {
-              const active = locationFilter === grp.name;
+              const active = selectedLocations.includes(grp.name);
               return (
                 <button
                   key={grp.name}
-                  onClick={() =>
-                    setLocationFilter(active ? "all" : grp.name)
-                  }
+                  onClick={() => toggleLocation(grp.name)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border transition cursor-pointer ${
                     active
                       ? "bg-[#ae2b2b] text-white border-[#ae2b2b]"
@@ -592,18 +695,6 @@ export default function AdminPeopleDirectory() {
               ))}
             </select>
 
-            <select
-              value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white text-gray-700 focus:outline-none focus:border-[#ae2b2b]"
-            >
-              <option value="all">All Locations</option>
-              {locationGroups.map((g) => (
-                <option key={g.name} value={g.name}>
-                  {g.name} ({g.count})
-                </option>
-              ))}
-            </select>
 
             <select
               value={sanghFilter}
@@ -621,7 +712,7 @@ export default function AdminPeopleDirectory() {
         </div>
 
         {(sourceFilter !== "all" ||
-          locationFilter !== "all" ||
+          selectedLocations.length > 0 ||
           sanghFilter !== "all" ||
           searchQuery.trim() !== "") && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100 text-xs text-gray-600">
@@ -629,12 +720,17 @@ export default function AdminPeopleDirectory() {
               <Filter className="h-3.5 w-3.5 text-[#ae2b2b]" />
               Showing <strong>{filteredList.length}</strong> matching{" "}
               {viewMode === "unique" ? "people" : "records"}
+              {selectedLocations.length > 0 && (
+                <span className="text-gray-500">
+                  {" "}in {selectedLocations.join(", ")}
+                </span>
+              )}
             </span>
             <button
               onClick={() => {
                 setSearchQuery("");
                 setSourceFilter("all");
-                setLocationFilter("all");
+                setSelectedLocations([]);
                 setSanghFilter("all");
               }}
               className="inline-flex items-center gap-1 text-[#ae2b2b] font-semibold hover:underline cursor-pointer"
@@ -758,7 +854,20 @@ export default function AdminPeopleDirectory() {
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 align-top text-right">
+                      <td className="py-3 px-4 align-top text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setNotifyRecipients([toRecipient(item)]);
+                          }}
+                          disabled={!(item.phone || item.rawPhone)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 mr-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          title={item.phone || item.rawPhone ? "Notify via WhatsApp" : "No phone number"}
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                          Notify
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -779,6 +888,19 @@ export default function AdminPeopleDirectory() {
           </table>
         </div>
       </div>
+
+      <NotifyModal
+        open={!!notifyRecipients}
+        onClose={() => setNotifyRecipients(null)}
+        recipients={notifyRecipients || []}
+        title={
+          notifyRecipients?.length === 1
+            ? `Notify ${notifyRecipients[0].name}`
+            : `Notify ${notifyRecipients?.length || 0} people${selectedLocations.length ? ` in ${selectedLocations.length} location(s)` : ""}`
+        }
+        defaultMessage={DEFAULT_NOTIFY_MESSAGE}
+        storageKey="ilj_people_notify_template"
+      />
 
       {/* Person / Records Detail Modal */}
       <Dialog

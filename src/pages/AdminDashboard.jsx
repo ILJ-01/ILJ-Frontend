@@ -9,24 +9,28 @@ import {
     Search, Filter, LogOut, MapPin, Mail, Phone,
     X, User, Briefcase, Heart, BookOpen, Plus, LayoutGrid, Users,
     Calendar, CheckSquare, Clock, Menu, Trash2, Shield, Award, TrendingUp, Download, Ticket, Lightbulb, Activity,
-    Ban, AlertTriangle, CheckCircle2, Film, Layers, Star, Cake
+    Ban, AlertTriangle, CheckCircle2, Film, Layers, Star, Cake, Inbox, MessageSquareHeart, MessageCircleQuestion, ClipboardList, Home
 } from 'lucide-react';
 
-import AdminTasks from './admin/AdminTasks';
 import AdminTimesheets from './admin/AdminTimesheets';
 import AdminAppraisals from './admin/AdminAppraisals';
-import AdminInquiries from './admin/AdminInquiries';
+import AdminRequests from './admin/AdminRequests';
+import AdminFeedbacks from './admin/AdminFeedbacks';
+import AdminQuestions from './admin/AdminQuestions';
 import AdminEventRegistrations from './admin/AdminEventRegistrations';
 import AdminIdeas from './admin/AdminIdeas';
 import AdminSTC from './admin/AdminSTC';
 import AdminKalyanMitras from './admin/AdminKalyanMitras';
-import AdminSamarpanam from './admin/AdminSamarpanam';
-import BlogKnowledgeHub from './dashboard/BlogKnowledgeHub';
-import DigitalJinshasanHub from '@/pages/dashboard/DigitalJinshasanHub';
 import AdminPeopleDirectory from '@/pages/admin/AdminPeopleDirectory';
 import AdminVolunteerEvaluation from '@/pages/admin/AdminVolunteerEvaluation';
 import AdminBirthdays from '@/pages/admin/AdminBirthdays';
 import CommonCreateTicketModal from '@/components/CommonCreateTicketModal';
+import VolunteerPodAccess from '@/components/pods/VolunteerPodAccess';
+import VolunteerRemarks from '@/components/pods/VolunteerRemarks';
+import BulkAssignPodsModal from '@/components/pods/BulkAssignPodsModal';
+import AdminTicketsDashboard from '@/pages/admin/AdminTicketsDashboard';
+import AdminSamarpanam from '@/pages/admin/AdminSamarpanam';
+import AdminHomePageSettings from '@/pages/admin/AdminHomePageSettings';
 import { SingleVolunteerEvaluationCard } from '@/components/VolunteerEvaluationSummary';
 import { fetchCrossPodEvaluationData, computeVolunteerEvaluationSummaries } from '@/lib/volunteerEvaluation';
 
@@ -38,14 +42,36 @@ const RANKS = [
     { title: "ILJ Legacy Volunteer", minHours: 3000, minSTC: 250, order: 4 }
 ];
 
+// Admin portal tabs (shared by the desktop tab bar and the mobile sidebar)
+const ADMIN_TABS = [
+    { id: 'volunteers', label: 'Volunteers', icon: Users },
+    { id: 'people-directory', label: 'All People & Data', icon: Layers },
+    { id: 'volunteer-evaluation', label: 'Volunteer Evaluation', icon: Star },
+    { id: 'birthdays', label: 'Birthdays', icon: Cake },
+    { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
+    { id: 'projects', label: 'Pods', icon: LayoutGrid },
+    { id: 'tickets', label: 'Tickets Dashboard', icon: Ticket },
+    { id: 'event-registrations', label: 'Registrations', icon: ClipboardList },
+    { id: 'inquiries', label: 'Inquiries & Requests', icon: Inbox },
+    { id: 'feedbacks', label: 'Feedbacks', icon: MessageSquareHeart },
+    { id: 'qna', label: 'Q&A', icon: MessageCircleQuestion },
+    { id: 'timesheets', label: 'Approvals', icon: Clock },
+    { id: 'appraisals', label: 'Appraisals', icon: TrendingUp },
+    { id: 'ideas', label: 'Ideas', icon: Lightbulb },
+    { id: 'stc', label: 'STC', icon: Activity },
+    { id: 'samarpanam', label: 'Samarpanam', icon: Heart },
+];
+
 const AdminDashboard = () => {
     const navigate = useNavigate();
     const { user, loading: contextAuthLoading } = useAuth();
     // Persist active tab in sessionStorage so it survives navigation to sub-pages
     const [activeTab, setActiveTab] = useState(() => {
         const saved = sessionStorage.getItem('adminActiveTab');
-        if (!saved || saved === 'events' || saved === 'opportunities') return 'volunteers';
-        return saved;
+        // Map retired/merged tabs to their new home
+        const legacy = { 'blog-knowledge': 'tickets', 'digital-jinshasan': 'tickets', tasks: 'volunteers', events: 'volunteers', opportunities: 'volunteers' };
+        if (!saved) return 'volunteers';
+        return legacy[saved] || saved;
     });
 
     // Volunteers State
@@ -58,6 +84,8 @@ const AdminDashboard = () => {
     const [selectedVolEval, setSelectedVolEval] = useState(null);
     const [loadingSelectedVolEval, setLoadingSelectedVolEval] = useState(false);
     const [showCreateTicketModal, setShowCreateTicketModal] = useState(false);
+    const [bulkSelectedIds, setBulkSelectedIds] = useState([]);
+    const [showBulkPods, setShowBulkPods] = useState(false);
     const [filters, setFilters] = useState({ district: '', skills: '', volunteering_preference1: '' });
     const [options, setOptions] = useState({ districts: [], preferences: [], skills: [] });
     const [authLoading, setAuthLoading] = useState(true);
@@ -66,6 +94,7 @@ const AdminDashboard = () => {
     const [projects, setProjects] = useState([]);
     const [loadingProjects, setLoadingProjects] = useState(true);
     const [showArchivedProjects, setShowArchivedProjects] = useState(false);
+    const [podsView, setPodsView] = useState('pods'); // 'pods' | 'home'
 
     // Persist activeTab to sessionStorage whenever it changes
     useEffect(() => {
@@ -267,18 +296,6 @@ const AdminDashboard = () => {
             }));
             const eventSheet = XLSX.utils.json_to_sheet(eventSheetData);
             XLSX.utils.book_append_sheet(workbook, eventSheet, "Events");
-
-            // 4. Tasks
-            const { data: taskData } = await supabase.from('tasks').select('*, assignee:assignee_id(first_name, last_name, ilj_id), project:project_id(title)').order('created_at');
-            const taskSheetData = (taskData || []).map(t => ({
-                Task_Title: t.title,
-                Project: t.project?.title || 'Unknown',
-                Assignee: t.assignee ? `${t.assignee.first_name || ''} ${t.assignee.last_name || ''} (${t.assignee.ilj_id || 'No ID'})`.trim() : 'Unassigned',
-                Status: t.status,
-                Deadline: t.deadline ? new Date(t.deadline).toLocaleDateString() : 'N/A'
-            }));
-            const taskSheet = XLSX.utils.json_to_sheet(taskSheetData);
-            XLSX.utils.book_append_sheet(workbook, taskSheet, "Tasks");
 
             // 5. Timesheets
             const { data: tsData } = await supabase.from('timesheets').select('*, volunteer:volunteer_id(first_name, last_name, ilj_id), project:project_id(title)').order('created_at');
@@ -517,24 +534,7 @@ const AdminDashboard = () => {
                         </div>
 
                         <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-                            {[
-                                { id: 'volunteers', label: 'Volunteers', icon: Users },
-                                { id: 'people-directory', label: 'All People & Data', icon: Layers },
-                                { id: 'volunteer-evaluation', label: 'Volunteer Evaluation', icon: Star },
-                                { id: 'birthdays', label: 'Birthdays', icon: Cake },
-                                { id: 'kalyan_mitras', label: 'Kalyan Mitras', icon: Users },
-                                { id: 'projects', label: 'Pods', icon: LayoutGrid },
-                                { id: 'blog-knowledge', label: 'Blog & Knowledge', icon: BookOpen },
-                                { id: 'digital-jinshasan', label: 'Digital Jinshasan', icon: Film },
-                                { id: 'event-registrations', label: 'Event Registrations', icon: Ticket },
-                                { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-                                { id: 'timesheets', label: 'Time Sheets', icon: Clock },
-                                { id: 'appraisals', label: 'Appraisals', icon: TrendingUp },
-                                { id: 'inquiries', label: 'Inquiries', icon: Mail },
-                                { id: 'ideas', label: 'Ideas', icon: Lightbulb },
-                                { id: 'stc', label: 'Spiritual Tasks', icon: Activity },
-                                { id: 'samarpanam', label: 'Samarpanam', icon: Heart },
-                            ].map((item) => {
+                            {ADMIN_TABS.map((item) => {
                                 const Icon = item.icon;
                                 const isActive = activeTab === item.id;
                                 return (
@@ -571,102 +571,62 @@ const AdminDashboard = () => {
 
             <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
-                {/* Dashboard Tabs & Actions */}
-                <div className="mb-8 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-                        <p className="text-gray-500 mt-1">Manage your team and projects effectively.</p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        {/* Create Ticket Button */}
-                        <button
-                            onClick={() => setShowCreateTicketModal(true)}
-                            className="flex items-center gap-2 bg-[#ae2b2b] text-white px-4 py-2 rounded-lg hover:bg-[#8b1e1e] transition-all shadow-md font-semibold text-sm whitespace-nowrap"
-                        >
-                            <Ticket className="h-4 w-4" /> Create Ticket
-                        </button>
-
-                        {/* Export Button */}
-                        <button
-                            onClick={handleExport}
-                            className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-all shadow-md font-semibold text-sm whitespace-nowrap"
-                        >
-                            <Download className="h-4 w-4" /> Export Excel
-                        </button>
-
-                        {/* Tab Switcher (Desktop Only) */}
-                        <div className="hidden md:flex bg-gray-200 p-1 rounded-lg items-center overflow-x-auto max-w-full">
-                            <button onClick={() => setActiveTab('volunteers')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'volunteers' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Users className="h-4 w-4" /> Volunteers
-                            </button>
-                            <button onClick={() => setActiveTab('people-directory')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'people-directory' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Layers className="h-4 w-4" /> All People &amp; Data
-                            </button>
-                            <button onClick={() => setActiveTab('volunteer-evaluation')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'volunteer-evaluation' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Star className="h-4 w-4" /> Volunteer Evaluation
-                            </button>
-                            <button onClick={() => setActiveTab('birthdays')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'birthdays' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Cake className="h-4 w-4" /> Birthdays
-                            </button>
-                            <button onClick={() => setActiveTab('kalyan_mitras')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'kalyan_mitras' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Users className="h-4 w-4" /> Kalyan Mitras
-                            </button>
-                            <button onClick={() => setActiveTab('projects')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'projects' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <LayoutGrid className="h-4 w-4" /> Pods
-                            </button>
-                            <button onClick={() => setActiveTab('blog-knowledge')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'blog-knowledge' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <BookOpen className="h-4 w-4" /> Blog & Knowledge
-                            </button>
-                            <button onClick={() => setActiveTab('digital-jinshasan')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'digital-jinshasan' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Film className="h-4 w-4" /> Digital Jinshasan
-                            </button>
-                            <button onClick={() => setActiveTab('event-registrations')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'event-registrations' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Ticket className="h-4 w-4" /> Registrations
-                            </button>
-                            <button onClick={() => setActiveTab('tasks')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'tasks' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <CheckSquare className="h-4 w-4" /> Tasks
-                            </button>
-                            <button onClick={() => setActiveTab('timesheets')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'timesheets' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Clock className="h-4 w-4" /> Approvals
-                            </button>
-                            <button onClick={() => setActiveTab('appraisals')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'appraisals' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <TrendingUp className="h-4 w-4" /> Appraisals
-                            </button>
-                            <button onClick={() => setActiveTab('inquiries')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'inquiries' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Mail className="h-4 w-4" /> Inquiries
-                            </button>
-                            <button onClick={() => setActiveTab('ideas')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'ideas' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Lightbulb className="h-4 w-4" /> Ideas
-                            </button>
-                            <button onClick={() => setActiveTab('stc')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'stc' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Activity className="h-4 w-4" /> STC
-                            </button>
-                            <button onClick={() => setActiveTab('samarpanam')} className={`flex items-center gap-2 px-3 py-2 rounded-md font-medium text-sm whitespace-nowrap transition-all ${activeTab === 'samarpanam' ? 'bg-white text-[#ae2b2b] shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
-                                <Heart className="h-4 w-4" /> Samarpanam
-                            </button>
+                {/* Dashboard Header & Actions */}
+                <div className="mb-6 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+                            <p className="text-gray-500 mt-1">Manage your team and projects effectively.</p>
                         </div>
 
-                        {/* Action Buttons */}
-                        {activeTab === 'projects' && (
-                            <div className="flex items-center gap-2">
-                                <button
-                                    onClick={() => setShowArchivedProjects(!showArchivedProjects)}
-                                    className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${showArchivedProjects ? 'bg-amber-100 border-amber-300 text-amber-700' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-                                >
-                                    {showArchivedProjects ? 'Show Active' : 'Show Archived'}
-                                </button>
-                                <button onClick={() => navigate('/admin/add-project')} className="flex items-center gap-2 bg-[#ae2b2b] text-white px-4 py-2 rounded-lg hover:bg-[#8b1e1e] transition-all shadow-md font-semibold text-sm whitespace-nowrap">
-                                    <Plus className="h-5 w-5" /> Add Pod
-                                </button>
-                            </div>
-                        )}
-                        {activeTab === 'volunteers' && (
-                            <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {activeTab === 'projects' && podsView === 'pods' && (
+                                <>
+                                    <button
+                                        onClick={() => setShowArchivedProjects(!showArchivedProjects)}
+                                        className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${showArchivedProjects ? 'bg-amber-100 border-amber-300 text-amber-700' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+                                    >
+                                        {showArchivedProjects ? 'Show Active' : 'Show Archived'}
+                                    </button>
+                                    <button onClick={() => navigate('/admin/add-project')} className="flex items-center gap-2 bg-[#ae2b2b] text-white px-4 py-2 rounded-lg hover:bg-[#8b1e1e] transition-all shadow-md font-semibold text-sm whitespace-nowrap">
+                                        <Plus className="h-5 w-5" /> Add Pod
+                                    </button>
+                                </>
+                            )}
 
-                            </div>
-                        )}
+                            {/* Create Ticket Button */}
+                            <button
+                                onClick={() => setShowCreateTicketModal(true)}
+                                className="flex items-center gap-2 bg-[#ae2b2b] text-white px-4 py-2 rounded-lg hover:bg-[#8b1e1e] transition-all shadow-md font-semibold text-sm whitespace-nowrap"
+                            >
+                                <Ticket className="h-4 w-4" /> Create Ticket
+                            </button>
+
+                            {/* Export Button */}
+                            <button
+                                onClick={handleExport}
+                                className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-all shadow-md font-semibold text-sm whitespace-nowrap"
+                            >
+                                <Download className="h-4 w-4" /> Export Excel
+                            </button>
+                        </div>
                     </div>
+
+                    {/* Tab Switcher (Desktop) — full width, wraps instead of squeezing the header */}
+                    <nav className="hidden md:flex flex-wrap gap-1 bg-white border border-gray-200 p-1.5 rounded-xl shadow-sm">
+                        {ADMIN_TABS.map(({ id, label, icon: Icon }) => {
+                            const isActive = activeTab === id;
+                            return (
+                                <button
+                                    key={id}
+                                    onClick={() => setActiveTab(id)}
+                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-medium text-sm whitespace-nowrap transition-all ${isActive ? 'bg-[#ae2b2b] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}
+                                >
+                                    <Icon className="h-4 w-4" /> {label}
+                                </button>
+                            );
+                        })}
+                    </nav>
                 </div>
 
                 {/* --- TAB CONTENT: VOLUNTEERS --- */}
@@ -748,8 +708,33 @@ const AdminDashboard = () => {
                         </div>
 
                         {/* Validated Stats */}
-                        <div className="mb-4">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                             <p className="text-gray-500">Showing <span className="font-semibold text-gray-900">{filteredVolunteers.length}</span> volunteers</p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <button
+                                    onClick={() => {
+                                        const shownIds = filteredVolunteers.map(v => v.id);
+                                        const allShown = shownIds.length > 0 && shownIds.every(id => bulkSelectedIds.includes(id));
+                                        setBulkSelectedIds(allShown ? bulkSelectedIds.filter(id => !shownIds.includes(id)) : [...new Set([...bulkSelectedIds, ...shownIds])]);
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-sm text-gray-700 hover:bg-gray-50"
+                                >
+                                    {filteredVolunteers.length > 0 && filteredVolunteers.every(v => bulkSelectedIds.includes(v.id)) ? 'Unselect shown' : 'Select all shown'}
+                                </button>
+                                {bulkSelectedIds.length > 0 && (
+                                    <>
+                                        <button onClick={() => setBulkSelectedIds([])} className="px-3 py-1.5 rounded-lg text-sm text-gray-500 hover:underline">
+                                            Clear ({bulkSelectedIds.length})
+                                        </button>
+                                        <button
+                                            onClick={() => setShowBulkPods(true)}
+                                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#ae2b2b] hover:bg-[#8f1f1f] text-white text-sm font-semibold shadow-sm"
+                                        >
+                                            <LayoutGrid className="h-4 w-4" /> Assign {bulkSelectedIds.length} to Pods
+                                        </button>
+                                    </>
+                                )}
+                            </div>
                         </div>
 
                         {/* List Area */}
@@ -770,6 +755,14 @@ const AdminDashboard = () => {
                                         >
                                             <div className="flex flex-col md:flex-row justify-between gap-4 md:items-center">
                                                 <div className="flex items-start gap-4">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={bulkSelectedIds.includes(volunteer.id)}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        onChange={() => setBulkSelectedIds(prev => prev.includes(volunteer.id) ? prev.filter(id => id !== volunteer.id) : [...prev, volunteer.id])}
+                                                        className="mt-4 w-4 h-4 rounded border-gray-300 text-[#ae2b2b] focus:ring-[#ae2b2b] cursor-pointer shrink-0"
+                                                        title="Select for bulk Pod assignment"
+                                                    />
                                                     <div className="bg-gray-100 w-12 h-12 rounded-full flex items-center justify-center text-[#ae2b2b] font-bold text-lg border border-gray-200 shrink-0 group-hover:bg-[#ae2b2b]/10 transition-colors">
                                                         {volunteer.first_name?.[0]}{volunteer.last_name?.[0]}
                                                     </div>
@@ -827,6 +820,24 @@ const AdminDashboard = () => {
 
                 {/* --- TAB CONTENT: PROJECTS --- */}
                 {activeTab === 'projects' && (
+                    <div className="flex flex-wrap gap-1 bg-white border border-gray-200 p-1.5 rounded-xl w-fit mb-5">
+                        {[{ id: 'pods', label: 'Pod Management', icon: LayoutGrid }, { id: 'home', label: 'Home Page Changes', icon: Home }].map(({ id, label, icon: Icon }) => (
+                            <button
+                                key={id}
+                                onClick={() => setPodsView(id)}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition ${podsView === id ? 'bg-[#ae2b2b] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'}`}
+                            >
+                                <Icon className="h-4 w-4" /> {label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {activeTab === 'projects' && podsView === 'home' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminHomePageSettings />
+                    </div>
+                )}
+                {activeTab === 'projects' && podsView === 'pods' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         {loadingProjects ? (
                             <div className="flex justify-center h-64 items-center"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#ae2b2b]"></div></div>
@@ -915,13 +926,6 @@ const AdminDashboard = () => {
                     </div>
                 )}
 
-                {/* --- TAB CONTENT: TASKS --- */}
-                {activeTab === 'tasks' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <AdminTasks />
-                    </div>
-                )}
-
                 {/* --- TAB CONTENT: TIMESHEETS --- */}
                 {activeTab === 'timesheets' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -935,7 +939,17 @@ const AdminDashboard = () => {
                 )}
                 {activeTab === 'inquiries' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <AdminInquiries />
+                        <AdminRequests />
+                    </div>
+                )}
+                {activeTab === 'feedbacks' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminFeedbacks />
+                    </div>
+                )}
+                {activeTab === 'qna' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminQuestions />
                     </div>
                 )}
                 {activeTab === 'event-registrations' && (
@@ -953,19 +967,14 @@ const AdminDashboard = () => {
                         <AdminSTC />
                     </div>
                 )}
+                {activeTab === 'tickets' && (
+                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                        <AdminTicketsDashboard />
+                    </div>
+                )}
                 {activeTab === 'samarpanam' && (
                     <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                         <AdminSamarpanam />
-                    </div>
-                )}
-                {activeTab === 'blog-knowledge' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <BlogKnowledgeHub adminMode />
-                    </div>
-                )}
-                {activeTab === 'digital-jinshasan' && (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <DigitalJinshasanHub adminMode />
                     </div>
                 )}
                 {activeTab === 'people-directory' && (
@@ -984,6 +993,14 @@ const AdminDashboard = () => {
                     </div>
                 )}
             </main>
+
+            <BulkAssignPodsModal
+                open={showBulkPods}
+                onClose={() => { setShowBulkPods(false); setBulkSelectedIds([]); }}
+                volunteers={volunteers.filter(v => bulkSelectedIds.includes(v.id))}
+                projects={projects}
+                onProjectsChange={setProjects}
+            />
 
             <CommonCreateTicketModal
                 open={showCreateTicketModal}
@@ -1318,7 +1335,8 @@ const AdminDashboard = () => {
                                         </div>
                                     </div>
 
-                                    {/* Team Leader Section */}
+                                    {/* Legacy Team Leader roles (view / remove only; new team assignment retired) */}
+                                    {selectedVolunteer.team_leader_for && (
                                     <div className="space-y-6">
                                         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
                                             <div className="flex items-center justify-between mb-4">
@@ -1372,224 +1390,31 @@ const AdminDashboard = () => {
                                                 )}
                                             </div>
                                         </div>
-
-                                        <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-100">
-                                            <label className="text-xs font-bold text-blue-700 uppercase tracking-widest mb-3 block">Assign To New Team</label>
-                                            <div className="flex gap-2">
-                                                <select
-                                                    id="team-selector"
-                                                    className="flex-1 p-2.5 bg-white border border-blue-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                                                >
-                                                    <option value="">Select a team...</option>
-                                                    {[
-                                                        "Research & Documentation",
-                                                        "Content Writing (Articles, Blogs, Scripts)",
-                                                        "Public Speaking, Acting & Stage Activities",
-                                                        "Graphic Design & Video Editing",
-                                                        "Photography & Videography",
-                                                        "Event Planning & Management",
-                                                        "Marketing & Outreach",
-                                                        "Pathshala & Educational Activities",
-                                                        "IT & Technical Support"
-                                                    ].map(team => {
-                                                        const currentTeams = selectedVolunteer.team_leader_for ? selectedVolunteer.team_leader_for.split('|').map(t => t.trim()) : [];
-                                                        if (currentTeams.includes(team)) return null;
-                                                        return <option key={team} value={team}>{team}</option>;
-                                                    })}
-                                                </select>
-                                                <button
-                                                    onClick={async () => {
-                                                        const selector = document.getElementById('team-selector');
-                                                        const teamName = selector.value;
-                                                        if (!teamName) return;
-
-                                                        try {
-                                                            const currentTeams = selectedVolunteer.team_leader_for ? selectedVolunteer.team_leader_for.split('|').map(t => t.trim()).filter(Boolean) : [];
-                                                            const newTeams = [...new Set([...currentTeams, teamName])];
-                                                            const teamString = newTeams.join('|');
-
-                                                            const { error } = await supabase
-                                                                .from('volunteers')
-                                                                .update({ team_leader_for: teamString })
-                                                                .eq('id', selectedVolunteer.id);
-
-                                                            if (error) throw error;
-
-                                                            const updated = { ...selectedVolunteer, team_leader_for: teamString };
-                                                            setSelectedVolunteer(updated);
-                                                            setVolunteers(prev => prev.map(vol => vol.id === updated.id ? updated : vol));
-                                                            selector.value = ""; // Reset selector
-                                                        } catch (err) {
-                                                            alert(`Error: ${err.message}`);
-                                                        }
-                                                    }}
-                                                    className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors shadow-sm flex items-center gap-2"
-                                                >
-                                                    <Plus className="h-4 w-4" /> Add
-                                                </button>
-                                            </div>
-                                        </div>
                                     </div>
-                                    {/* System Roles Section */}
+                                    )}
+
+                                    {/* Pod Management Hub: Pod membership + Pod Head / Co-Head roles */}
                                     <div className="space-y-6 md:col-span-2">
-                                        <div className="bg-gray-50 p-4 rounded-xl border border-gray-200">
-                                            <h4 className="text-sm font-bold text-gray-700 uppercase tracking-wider flex items-center gap-2 mb-4">
-                                                <Activity className="h-4 w-4 text-purple-600" />
-                                                System Roles
-                                            </h4>
-                                            <div className="flex flex-col sm:flex-row flex-wrap gap-6">
-                                                {/* IT Admin Toggle */}
-                                                <label className="flex items-center gap-3 cursor-pointer">
-                                                    <div className="relative">
-                                                        <input 
-                                                            type="checkbox" 
-                                                            className="sr-only peer"
-                                                            checked={selectedVolunteer.is_it_admin || false}
-                                                            onChange={async (e) => {
-                                                                const newVal = e.target.checked;
-                                                                try {
-                                                                    const { error } = await supabase
-                                                                        .from('volunteers')
-                                                                        .update({ is_it_admin: newVal })
-                                                                        .eq('id', selectedVolunteer.id);
-                                                                    if (error) throw error;
-                                                                    
-                                                                    const updated = { ...selectedVolunteer, is_it_admin: newVal };
-                                                                    setSelectedVolunteer(updated);
-                                                                    setVolunteers(prev => prev.map(vol => vol.id === updated.id ? updated : vol));
-                                                                } catch (err) {
-                                                                    alert(`Error updating IT Admin role: ${err.message}`);
-                                                                }
-                                                            }}
-                                                        />
-                                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
-                                                    </div>
-                                                    <span className="text-sm font-medium text-gray-900">IT Admin (Master DB)</span>
-                                                </label>
+                                        <VolunteerPodAccess
+                                            key={selectedVolunteer.id}
+                                            volunteer={selectedVolunteer}
+                                            projects={projects}
+                                            onProjectsChange={setProjects}
+                                            onVolunteerChange={(updated) => {
+                                                setSelectedVolunteer(updated);
+                                                setVolunteers(prev => prev.map(vol => vol.id === updated.id ? { ...vol, ...updated } : vol));
+                                            }}
+                                        />
+                                    </div>
 
-                                                {/* Onboarding Team Toggle */}
-                                                <label className="flex items-center gap-3 cursor-pointer">
-                                                    <div className="relative">
-                                                        <input 
-                                                            type="checkbox" 
-                                                            className="sr-only peer"
-                                                            checked={selectedVolunteer.is_onboarding_team || false}
-                                                            onChange={async (e) => {
-                                                                const newVal = e.target.checked;
-                                                                try {
-                                                                    const { error } = await supabase
-                                                                        .from('volunteers')
-                                                                        .update({ is_onboarding_team: newVal })
-                                                                        .eq('id', selectedVolunteer.id);
-                                                                    if (error) throw error;
-                                                                    
-                                                                    const updated = { ...selectedVolunteer, is_onboarding_team: newVal };
-                                                                    setSelectedVolunteer(updated);
-                                                                    setVolunteers(prev => prev.map(vol => vol.id === updated.id ? updated : vol));
-                                                                } catch (err) {
-                                                                    alert(`Error updating Onboarding Team role: ${err.message}`);
-                                                                }
-                                                            }}
-                                                        />
-                                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
-                                                    </div>
-                                                    <span className="text-sm font-medium text-gray-900">Onboarding Team</span>
-                                                </label>
-
-                                                {/* Pod Manager Toggle */}
-                                                <label className="flex items-center gap-3 cursor-pointer">
-                                                    <div className="relative">
-                                                        <input 
-                                                            type="checkbox" 
-                                                            className="sr-only peer"
-                                                            checked={selectedVolunteer.is_pod_team || false}
-                                                            onChange={async (e) => {
-                                                                const newVal = e.target.checked;
-                                                                try {
-                                                                    const { error } = await supabase
-                                                                        .from('volunteers')
-                                                                        .update({ is_pod_team: newVal })
-                                                                        .eq('id', selectedVolunteer.id);
-                                                                    if (error) throw error;
-                                                                    
-                                                                    if (!newVal) {
-                                                                        // Clear manager_id from all projects managed by this volunteer
-                                                                        const { error: projError } = await supabase
-                                                                            .from('projects')
-                                                                            .update({ manager_id: null })
-                                                                            .eq('manager_id', selectedVolunteer.id);
-                                                                        if (projError) console.error("Error clearing project managers:", projError);
-                                                                        
-                                                                        setProjects(prev => prev.map(p => 
-                                                                            p.manager_id === selectedVolunteer.id ? { ...p, manager_id: null } : p
-                                                                        ));
-                                                                    }
-                                                                    
-                                                                    const updated = { ...selectedVolunteer, is_pod_team: newVal };
-                                                                    setSelectedVolunteer(updated);
-                                                                    setVolunteers(prev => prev.map(vol => vol.id === updated.id ? updated : vol));
-                                                                } catch (err) {
-                                                                    alert(`Error updating Pod Manager role: ${err.message}`);
-                                                                }
-                                                            }}
-                                                        />
-                                                        <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
-                                                    </div>
-                                                    <span className="text-sm font-medium text-gray-900">Pod Manager Hub</span>
-                                                </label>
-                                            </div>
-
-                                            {/* Specific Pod Selection for Pod Manager */}
-                                            {selectedVolunteer.is_pod_team && (
-                                                <div className="mt-6 pt-6 border-t border-gray-200">
-                                                    <h5 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Managed Pods / Projects</h5>
-                                                    <div className="bg-white border border-gray-200 rounded-lg p-3 max-h-48 overflow-y-auto space-y-2">
-                                                        {projects.length > 0 ? (
-                                                            projects.map(project => {
-                                                                const isManaged = project.manager_id === selectedVolunteer.id;
-                                                                return (
-                                                                    <label key={project.id} className="flex items-center gap-3 cursor-pointer p-1.5 hover:bg-gray-50 rounded transition-colors">
-                                                                        <input 
-                                                                            type="checkbox" 
-                                                                            className="w-4 h-4 rounded border-gray-300 text-[#ae2b2b] focus:ring-[#ae2b2b]"
-                                                                            checked={isManaged}
-                                                                            onChange={async (e) => {
-                                                                                const shouldAssign = e.target.checked;
-                                                                                try {
-                                                                                    const { error } = await supabase
-                                                                                        .from('projects')
-                                                                                        .update({ manager_id: shouldAssign ? selectedVolunteer.id : null })
-                                                                                        .eq('id', project.id);
-                                                                                    
-                                                                                    if (error) throw error;
-                                                                                    
-                                                                                    // Update local projects state
-                                                                                    setProjects(prev => prev.map(p => 
-                                                                                        p.id === project.id ? { ...p, manager_id: shouldAssign ? selectedVolunteer.id : null } : p
-                                                                                    ));
-                                                                                } catch (err) {
-                                                                                    alert(`Error updating pod access: ${err.message}`);
-                                                                                }
-                                                                            }}
-                                                                        />
-                                                                        <span className="text-sm font-medium text-gray-800 flex items-center gap-2">
-                                                                            {project.title} 
-                                                                            <span className="text-xs text-gray-400 font-mono">({project.project_code})</span>
-                                                                            {project.sub_head_ids?.includes(selectedVolunteer.id) && (
-                                                                                <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">Sub-Head</span>
-                                                                            )}
-                                                                        </span>
-                                                                    </label>
-                                                                );
-                                                            })
-                                                        ) : (
-                                                            <p className="text-xs italic text-gray-400 p-2">No projects/pods found.</p>
-                                                        )}
-                                                    </div>
-                                                    <p className="text-[11px] text-gray-400 mt-2">Checking a pod updates the pod's manager to this volunteer in real-time. Unchecking removes them as manager.</p>
-                                                </div>
-                                            )}
-                                        </div>
+                                    {/* Internal remarks (Admins, CP/VCP, Pod Heads) */}
+                                    <div className="md:col-span-2 bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+                                        <VolunteerRemarks
+                                            key={selectedVolunteer.id}
+                                            volunteerId={selectedVolunteer.id}
+                                            volunteerName={`${selectedVolunteer.first_name || ''} ${selectedVolunteer.last_name || ''}`.trim()}
+                                            user={user}
+                                        />
                                     </div>
 
                                     {/* Account Management & Security: Suspension & Termination */}

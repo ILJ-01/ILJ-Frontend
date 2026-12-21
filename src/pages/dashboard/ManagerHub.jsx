@@ -4,10 +4,11 @@ import { supabase } from "@/lib/supabase";
 import {
 
     Briefcase, CheckSquare, Clock, Users, Award,
-    Plus, Check, X, Search, ChevronRight, Trash2, Archive, Star, MessageSquare,
+    Plus, Check, X, Search, ChevronRight, Trash2,
     FileSpreadsheet, RotateCcw, History, Lightbulb
 } from "lucide-react";
 import * as XLSX from 'xlsx';
+import { motion } from "framer-motion";
 
 export default function ManagerHub() {
     const { user } = useAuth();
@@ -17,32 +18,15 @@ export default function ManagerHub() {
     const [historyTimesheets, setHistoryTimesheets] = useState([]);
     const [pendingIdeas, setPendingIdeas] = useState([]);
     const [volunteers, setVolunteers] = useState([]);
-    const [selectedTaskForFeedback, setSelectedTaskForFeedback] = useState(null);
     const [selectedPodFilter, setSelectedPodFilter] = useState("all");
 
     const [editingProject, setEditingProject] = useState(null);
-    const [creatingTask, setCreatingTask] = useState(false);
-
-    const [taskForm, setTaskForm] = useState({
-        title: "",
-        description: "",
-        projectId: "",
-        assigneeId: "",
-        deadline: ""
-    });
-
-    const [volunteerSearch, setVolunteerSearch] = useState("");
-    const [showVolList, setShowVolList] = useState(false);
 
     // Team Management State
     const [teamMembers, setTeamMembers] = useState([]);
     const [teamProjectId, setTeamProjectId] = useState("");
     const [manageTeamSearch, setManageTeamSearch] = useState("");
     const [showManageTeamList, setShowManageTeamList] = useState(false);
-
-    // Tasks tracking
-    const [teamTasks, setTeamTasks] = useState([]);
-    const [showArchivedTasks, setShowArchivedTasks] = useState(false);
 
     useEffect(() => {
         if (!user) return;
@@ -52,11 +36,9 @@ export default function ManagerHub() {
             setProjects(user.managed_projects);
             // Default select first project
             const firstProjId = user.managed_projects[0].id;
-            setTaskForm(prev => ({ ...prev, projectId: firstProjId }));
             setTeamProjectId(firstProjId);
 
             fetchTeamMembers(firstProjId);
-            fetchTeamTasks(firstProjId);
         } else {
             // User loaded but no projects
             setProjects([]);
@@ -88,30 +70,6 @@ export default function ManagerHub() {
             })) || []);
         } catch (error) {
             console.error("Fetch Team Error:", error);
-        }
-    };
-
-    const fetchTeamTasks = async (projId) => {
-        if (!projId) return;
-        try {
-            const { data, error } = await supabase
-                .from('tasks')
-                .select(`
-                    id,
-                    title,
-                    status,
-                    deadline,
-                    rating,
-                    feedback_comments,
-                    assignee:volunteers(first_name, last_name, ilj_id, designation, secondary_designation)
-                `)
-                .eq('project_id', projId)
-                .order('created_at', { ascending: false });
-
-            if (error) throw error;
-            setTeamTasks(data || []);
-        } catch (error) {
-            console.error("Fetch Team Tasks Error:", error);
         }
     };
 
@@ -181,26 +139,6 @@ export default function ManagerHub() {
         }
     };
 
-    const handleFeedbackSubmit = async (taskId, rating, comments) => {
-        try {
-            const { error } = await supabase
-                .from('tasks')
-                .update({ rating: parseInt(rating), feedback_comments: comments })
-                .eq('id', taskId);
-
-            if (error) throw error;
-
-            setTeamTasks(prev => prev.map(t => t.id === taskId ? { ...t, rating, feedback_comments: comments } : t));
-            setSelectedTaskForFeedback(null);
-            alert("Feedback saved!");
-        } catch (err) {
-            alert("Error saving feedback: " + err.message);
-        }
-    };
-
-    // Assignment Type: 'volunteer', 'team'
-    const [assignmentType] = useState('volunteer');
-
     const fetchManagerData = async () => {
         // Allow fetching if user exists, even if managed_projects is empty (in case we need to fetch other things or if projects are loaded differently)
         if (!user) return;
@@ -244,7 +182,7 @@ export default function ManagerHub() {
             setPendingTimesheets(filteredTimesheets.filter(t => t.status === 'pending'));
             setHistoryTimesheets(filteredTimesheets.filter(t => ['approved', 'rejected'].includes(t.status)));
 
-            // 2. Fetch Volunteers for Task Assignment
+            // 2. Fetch Volunteers for Team Management
             const { data: volData, error: vError } = await supabase
                 .from('volunteers')
                 .select('id, first_name, last_name, ilj_id, email')
@@ -356,146 +294,6 @@ export default function ManagerHub() {
         exportToExcel(dataToExport, `Team_List_${new Date().toLocaleDateString().replace(/\//g, '-')}`);
     };
 
-    const handleCreateTask = async (e) => {
-        e.preventDefault();
-        if (creatingTask) return;
-        setCreatingTask(true);
-
-        try {
-            const project = projects.find(p => p.id === taskForm.projectId);
-
-            if (assignmentType === 'team') {
-                // 2. Assign to Entire Team
-                // Fetch team members first
-                const { data: teamData, error: teamError } = await supabase
-                    .from('project_volunteers')
-                    .select('volunteer_id, volunteer:volunteers(id, email, first_name, last_name)')
-                    .eq('project_id', taskForm.projectId);
-
-                if (teamError) throw teamError;
-                if (!teamData || teamData.length === 0) {
-                    alert("No team members found for this project.");
-                    return;
-                }
-
-                // Create tasks for all
-                const tasksToInsert = teamData.map(m => ({
-                    title: taskForm.title,
-                    description: taskForm.description,
-                    project_id: taskForm.projectId,
-                    assignee_id: m.volunteer_id,
-                    deadline: taskForm.deadline || null,
-                    status: 'pending'
-                }));
-
-                const { error: insertError } = await supabase.from('tasks').insert(tasksToInsert);
-                if (insertError) throw insertError;
-
-                // Send Emails (fire and forget loop)
-                teamData.forEach(async (m) => {
-                    const assignee = m.volunteer;
-                    if (assignee?.email) {
-                        const { error: invokeError } = await supabase.functions.invoke('send-task-email', {
-                            body: {
-                                to: assignee.email,
-                                assignee_name: `${assignee.first_name} ${assignee.last_name}`,
-                                manager_name: `${user.first_name} ${user.last_name}`,
-                                project_title: project?.title || 'Unknown Project',
-                                task_title: taskForm.title,
-                                task_description: taskForm.description,
-                                deadline: taskForm.deadline
-                            }
-                        });
-                        if (invokeError) console.error("Email fail for " + assignee.email, invokeError);
-                    }
-                });
-
-                // Insert Notifications
-                const notificationsToInsert = teamData.map(m => ({
-                    user_id: m.volunteer_id,
-                    message: `New Task Assigned: ${taskForm.title} in project ${project?.title || 'Unknown'}`,
-                    is_read: false
-                }));
-                await supabase.from('notifications').insert(notificationsToInsert);
-
-                alert(`Task assigned to ${tasksToInsert.length} team members!`);
-
-            } else {
-                // 3. Specific Volunteer (Original)
-                if (!taskForm.assigneeId) {
-                    alert("Please select a volunteer.");
-                    return;
-                }
-
-                const { error } = await supabase.from('tasks').insert({
-                    title: taskForm.title,
-                    description: taskForm.description,
-                    project_id: taskForm.projectId,
-                    assignee_id: taskForm.assigneeId,
-                    deadline: taskForm.deadline || null,
-                    status: 'pending'
-                });
-
-                if (error) throw error;
-
-                // Send Email Notification
-                const assignee = volunteers.find(v => v.id === taskForm.assigneeId);
-
-                if (assignee?.email) {
-                    try {
-                        // Using manual fetch to be more robust than invoke
-                        const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-task-email`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-                                'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY
-                            },
-                            body: JSON.stringify({
-                                to: assignee.email,
-                                assignee_name: `${assignee.first_name} ${assignee.last_name}`,
-                                manager_name: `${user.first_name} ${user.last_name}`,
-                                project_title: project?.title || 'Unknown Project',
-                                task_title: taskForm.title,
-                                task_description: taskForm.description,
-                                deadline: taskForm.deadline
-                            })
-                        });
-
-                        const result = await response.json();
-                        if (!response.ok) {
-                            console.error("Email API failure:", result);
-                            alert(`Task created, but email failed: ${result.error || response.statusText}`);
-                        } else {
-                            console.log("Email sent:", result);
-                        }
-                    } catch (fetchErr) {
-                        console.error("Email Network Error:", fetchErr);
-                        alert(`Task created, but email notification failed (Network Error).`);
-                    }
-                }
-
-                // Insert Notification
-                await supabase.from('notifications').insert({
-                    user_id: taskForm.assigneeId,
-                    message: `New Task Assigned: ${taskForm.title} in project ${project?.title || 'Unknown'}`,
-                    is_read: false
-                });
-
-                alert("Task assigned & notification sent!");
-            }
-
-            // Reset Form (but keep project selection)
-            setTaskForm({ ...taskForm, title: "", description: "", assigneeId: "" });
-
-        } catch (error) {
-            console.error("Task Creation Error:", error);
-            alert("Failed to assign task.");
-        } finally {
-            setCreatingTask(false);
-        }
-    };
-
     const handleUpdateProject = async (e) => {
         e.preventDefault();
         try {
@@ -533,8 +331,7 @@ export default function ManagerHub() {
                     { id: "projects", label: "My Pods", icon: Briefcase },
                     { id: "team", label: "My Team", icon: Users },
                     { id: "approvals", label: "Approvals", icon: Clock, count: pendingTimesheets.length + pendingIdeas.length },
-                    { id: "history", label: "History", icon: History },
-                    { id: "tasks", label: "Assign Tasks", icon: CheckSquare }
+                    { id: "history", label: "History", icon: History }
                 ].map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;
@@ -686,7 +483,6 @@ export default function ManagerHub() {
                             onChange={(e) => {
                                 setTeamProjectId(e.target.value);
                                 fetchTeamMembers(e.target.value);
-                                fetchTeamTasks(e.target.value);
                             }}
                         >
                             {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
@@ -803,135 +599,6 @@ export default function ManagerHub() {
                         >
                             <FileSpreadsheet className="h-4 w-4" /> Export Team List
                         </button>
-                    </div>
-
-                    {/* Team Tasks Status Section */}
-                    <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm mt-8">
-                        <div className="flex items-center justify-between mb-6">
-                            <h3 className="font-bold text-gray-900 border-l-4 border-[#ae2b2b] pl-3">Team Task Status</h3>
-                            <div className="flex gap-4">
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
-                                    <span className="text-xs text-gray-500">In Progress</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-green-500"></div>
-                                    <span className="text-xs text-gray-500">Completed</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <div className="w-2.5 h-2.5 rounded-full bg-red-400"></div>
-                                    <span className="text-xs text-gray-500">Pending</span>
-                                </div>
-                                <button
-                                    onClick={() => setShowArchivedTasks(!showArchivedTasks)}
-                                    className={`text-xs px-2 py-1 rounded border transition-colors ${showArchivedTasks ? 'bg-amber-100 border-amber-300 text-amber-700' : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'}`}
-                                >
-                                    {showArchivedTasks ? 'Show Active' : 'Show Archived'}
-                                </button>
-                            </div>
-                        </div>
-
-                        {teamTasks.filter(t => showArchivedTasks ? t.status === 'archived' : t.status !== 'archived').length === 0 ? (
-                            <div className="text-center py-8 text-gray-400 border border-dashed rounded-lg">
-                                {showArchivedTasks ? 'No archived tasks found.' : 'No tasks found for this pod.'}
-                            </div>
-                        ) : (
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-sm text-left">
-                                    <thead>
-                                        <tr className="text-gray-500 border-b">
-                                            <th className="pb-3 font-semibold">Volunteer</th>
-                                            <th className="pb-3 font-semibold">Task Title</th>
-                                            <th className="pb-3 font-semibold">Status</th>
-                                            <th className="pb-3 font-semibold">Deadline</th>
-                                            <th className="pb-3 font-semibold text-right">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-gray-50">
-                                        {teamTasks
-                                            .filter(t => showArchivedTasks ? t.status === 'archived' : t.status !== 'archived')
-                                            .map(task => (
-                                                <tr key={task.id} className="hover:bg-gray-50 transition-colors">
-                                                    <td className="py-3">
-                                                        <div className="flex flex-col">
-                                                            <p className="font-medium text-gray-900">{task.assignee?.first_name} {task.assignee?.last_name}</p>
-                                                            <div className="flex items-center gap-2">
-                                                                <p className="text-[10px] text-gray-400 font-mono">{task.assignee?.ilj_id}</p>
-                                                                {task.assignee?.designation && (
-                                                                    <span className="text-[9px] text-[#ae2b2b] bg-red-50 px-1 rounded font-bold border border-red-100/50">
-                                                                        {task.assignee?.designation}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="py-3 font-medium text-gray-700">{task.title}</td>
-                                                    <td className="py-3">
-                                                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider
-                                                        ${task.status === 'completed' ? 'bg-green-100 text-green-700' :
-                                                                task.status === 'in_progress' ? 'bg-blue-100 text-blue-700' :
-                                                                    'bg-red-50 text-red-600'}
-                                                    `}>
-                                                            {task.status.replace('_', ' ')}
-                                                        </span>
-                                                    </td>
-                                                    <td className="py-3 text-gray-500">
-                                                        {task.deadline ? new Date(task.deadline).toLocaleDateString() : '-'}
-                                                    </td>
-                                                    <td className="py-3 text-right">
-                                                        <div className="flex items-center justify-end gap-2">
-                                                            <button
-                                                                onClick={async () => {
-                                                                    const newStatus = task.status === 'archived' ? 'pending' : 'archived';
-                                                                    const { error } = await supabase.from('tasks').update({ status: newStatus }).eq('id', task.id);
-                                                                    if (error) {
-                                                                        console.error(error);
-                                                                        alert("Failed to update status");
-                                                                    }
-                                                                    else fetchTeamTasks(teamProjectId);
-                                                                }}
-                                                                className="text-gray-400 hover:text-amber-600 p-1.5 rounded hover:bg-amber-50 transition-colors"
-                                                                title={task.status === 'archived' ? "Unarchive" : "Archive Task"}
-                                                            >
-                                                                <Archive className="h-4 w-4" />
-                                                            </button>
-                                                            <button
-                                                                onClick={async () => {
-                                                                    if (!confirm("Are you sure you want to delete this task? This cannot be undone.")) return;
-                                                                    const { error } = await supabase.from('tasks').delete().eq('id', task.id);
-                                                                    if (error) {
-                                                                        console.error(error);
-                                                                        alert("Failed to delete task");
-                                                                    } else {
-                                                                        fetchTeamTasks(teamProjectId);
-                                                                    }
-                                                                }}
-                                                                className="text-gray-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50 transition-colors"
-                                                                title="Delete Task"
-                                                            >
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </button>
-                                                            {task.status === 'completed' && (
-                                                                <button
-                                                                    onClick={() => setSelectedTaskForFeedback(task)}
-                                                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm
-                                                                        ${task.rating
-                                                                            ? 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
-                                                                            : 'bg-blue-600 text-white hover:bg-blue-700 font-bold'
-                                                                        }`}
-                                                                >
-                                                                    <Star className={`h-3 w-3 ${task.rating ? 'fill-amber-500' : ''}`} />
-                                                                    {task.rating ? task.rating : 'Rate'}
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        )}
                     </div>
                 </motion.div>
             )}
@@ -1127,188 +794,6 @@ export default function ManagerHub() {
                         </div>
                     )}
                 </motion.div>
-            )}
-
-            {/* Assign Tasks Tab */}
-            {activeTab === "tasks" && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 md:p-8 max-w-2xl mx-auto">
-                        <h2 className="text-xl font-bold text-gray-900 mb-6">Create New Task / Opportunity</h2>
-                        <form onSubmit={handleCreateTask} className="space-y-5">
-
-
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Select Pod</label>
-                                <select
-                                    className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border bg-white"
-                                    value={taskForm.projectId}
-                                    onChange={e => setTaskForm({ ...taskForm, projectId: e.target.value })}
-                                    required
-                                >
-                                    {projects.map(p => (
-                                        <option key={p.id} value={p.id}>{p.title}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Assign To (Volunteer)</label>
-                                <div className="relative">
-                                    <div className="relative">
-                                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                        <input
-                                            type="text"
-                                            className="w-full pl-9 border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                            placeholder="Search by name or ILJ ID..."
-                                            value={volunteerSearch}
-                                            onChange={(e) => {
-                                                setVolunteerSearch(e.target.value);
-                                                setShowVolList(true);
-                                            }}
-                                            onFocus={() => setShowVolList(true)}
-                                        />
-                                    </div>
-
-                                    {showVolList && volunteerSearch && (
-                                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                                            {volunteers
-                                                .filter(v => {
-                                                    const fullName = `${v.first_name || ''} ${v.last_name || ''}`.toLowerCase();
-                                                    const iljId = (v.ilj_id || '').toLowerCase();
-                                                    const query = volunteerSearch.toLowerCase();
-                                                    return fullName.includes(query) || iljId.includes(query);
-                                                })
-                                                .map(v => (
-                                                    <div
-                                                        key={v.id}
-                                                        className="p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-0"
-                                                        onClick={() => {
-                                                            setTaskForm(prev => ({ ...prev, assigneeId: v.id }));
-                                                            setVolunteerSearch(`${v.first_name} ${v.last_name} (${v.ilj_id})`);
-                                                            setShowVolList(false);
-                                                        }}
-                                                    >
-                                                        <p className="text-sm font-medium text-gray-900">{v.first_name} {v.last_name}</p>
-                                                        <p className="text-xs text-gray-500">{v.ilj_id}</p>
-                                                    </div>
-                                                ))
-                                            }
-                                            {volunteers.filter(v => `${v.first_name} ${v.last_name}`.toLowerCase().includes(volunteerSearch.toLowerCase())).length === 0 && (
-                                                <div className="p-3 text-sm text-gray-500 text-center">No volunteers found</div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-
-
-
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Task Title</label>
-                                <input
-                                    type="text"
-                                    className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                    placeholder="e.g. Design Event Banner"
-                                    value={taskForm.title}
-                                    onChange={e => setTaskForm({ ...taskForm, title: e.target.value })}
-                                    required
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                                <textarea
-                                    className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                    rows="3"
-                                    placeholder="Details about the task..."
-                                    value={taskForm.description}
-                                    onChange={e => setTaskForm({ ...taskForm, description: e.target.value })}
-                                />
-                            </div>
-
-
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Deadline</label>
-                                <input
-                                    type="date"
-                                    className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                    value={taskForm.deadline}
-                                    onChange={e => setTaskForm({ ...taskForm, deadline: e.target.value })}
-                                    required
-                                />
-                            </div>
-
-
-                            <button
-                                type="submit"
-                                disabled={creatingTask}
-                                className={`w-full py-3 rounded-lg font-bold transition-all shadow-md mt-4 flex items-center justify-center gap-2
-                                    ${creatingTask ? 'bg-gray-400 cursor-not-allowed text-gray-100' : 'bg-[#ae2b2b] text-white hover:bg-[#8b1e1e]'}
-                                `}
-                            >
-                                {creatingTask ? (
-                                    <>
-                                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                                        Assigning...
-                                    </>
-                                ) : (
-                                    'Assign Task'
-                                )}
-                            </button>
-                        </form>
-                    </div>
-                </motion.div>
-            )}
-
-            {selectedTaskForFeedback && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-                        <div className="flex justify-between items-center mb-6">
-                            <div>
-                                <h3 className="text-xl font-bold text-gray-900 leading-tight">Task Feedback</h3>
-                                <p className="text-sm text-gray-500 mt-0.5">{selectedTaskForFeedback.title}</p>
-                            </div>
-                            <button onClick={() => setSelectedTaskForFeedback(null)} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
-                                <X className="h-5 w-5 text-gray-400" />
-                            </button>
-                        </div>
-
-                        <div className="space-y-6">
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-3 uppercase tracking-wider">Rating</label>
-                                <div className="flex gap-2">
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                        <button
-                                            key={star}
-                                            onClick={() => setSelectedTaskForFeedback({ ...selectedTaskForFeedback, rating: star })}
-                                            className="p-1 transition-transform active:scale-90"
-                                        >
-                                            <Star className={`h-8 w-8 transition-colors ${star <= (selectedTaskForFeedback.rating || 5) ? "text-amber-400 fill-amber-400" : "text-gray-200 fill-gray-200"}`} />
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Comments</label>
-                                <textarea
-                                    className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-[#ae2b2b]/20 focus:border-[#ae2b2b] outline-none transition-all resize-none min-h-[100px]"
-                                    placeholder="Write your feedback here..."
-                                    value={selectedTaskForFeedback.feedback_comments || ''}
-                                    onChange={(e) => setSelectedTaskForFeedback({ ...selectedTaskForFeedback, feedback_comments: e.target.value })}
-                                />
-                            </div>
-                            <button
-                                onClick={() => handleFeedbackSubmit(selectedTaskForFeedback.id, selectedTaskForFeedback.rating || 5, selectedTaskForFeedback.feedback_comments)}
-                                className="w-full py-4 bg-[#ae2b2b] text-white rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 hover:bg-[#8b1e1e] transition-all"
-                            >
-                                <MessageSquare className="h-4 w-4" /> Save Feedback
-                            </button>
-                        </div>
-                    </div>
-                </div>
             )}
         </div>
     );

@@ -271,6 +271,25 @@ function detectDirectionForSuburb(text, suburbRegex) {
 /**
  * Clean raw address parts and normalize to canonical Location Group.
  */
+/**
+ * Label for addresses that were provided but matched none of the location rules.
+ * New registrations are normalized on every load, so anything landing here is a signal
+ * that a new area/rule should be added below.
+ */
+export const UNRECOGNISED_LOCATION = "Unrecognised Address (Needs Review)";
+
+/**
+ * Base area for a normalized location, so East / West / "Area Not Mentioned" variants can be
+ * selected together, e.g. "Borivali West" -> "Borivali", "Borivali (Area Not Mentioned)" -> "Borivali".
+ */
+export function getLocationArea(normalizedLocation) {
+  return (
+    cleanText(normalizedLocation)
+      .replace(/\s*\((?:area\s+)?not\s+mentioned\)\s*$/i, "")
+      .replace(/\s+(?:east|west|\(east\)|\(west\))\s*$/i, "") || normalizedLocation
+  );
+}
+
 export function normalizeLocation({
   address_line1 = "",
   address_line2 = "",
@@ -705,7 +724,11 @@ export function normalizeLocation({
   }
 
   return {
-    normalizedLocation: explicitTest ? "Test / Incomplete" : "Not Mentioned",
+    normalizedLocation: explicitTest
+      ? "Test / Incomplete"
+      : rawCombined
+        ? UNRECOGNISED_LOCATION
+        : "Not Mentioned",
     rawAddress: rawCombined,
     pincode: detectedPin,
     isTestEntry: explicitTest,
@@ -851,9 +874,10 @@ export function buildUnifiedPeopleDirectory({
       !l ||
       l === "Not Mentioned" ||
       l === "Test / Incomplete" ||
+      l === UNRECOGNISED_LOCATION ||
       l === "Mumbai (Area Not Mentioned)" ||
       l.includes("(Area Not Mentioned)");
-    if (!currLoc || currLoc === "Not Mentioned" || currLoc === "Test / Incomplete") {
+    if (!currLoc || currLoc === "Not Mentioned" || currLoc === "Test / Incomplete" || currLoc === UNRECOGNISED_LOCATION) {
       return nextLoc;
     }
     if (isWeak(currLoc) && !isWeak(nextLoc)) return nextLoc;

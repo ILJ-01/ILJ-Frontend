@@ -1,7 +1,7 @@
 import { formatWhatsAppPhone } from "@/lib/questionUtils";
 
 export const BLOG_KNOWLEDGE_PROJECT_CODE = "PRJ-004";
-export const BLOG_KNOWLEDGE_PROJECT_ID = "1736f19b-817-4bc5-888b-a412f464e03a";
+export const BLOG_KNOWLEDGE_PROJECT_ID = "1736f19b-b817-4bc5-888b-a412f464e03a";
 
 export const CONTENT_TYPES = ["Blog", "Article", "Short Video", "Long Video"];
 

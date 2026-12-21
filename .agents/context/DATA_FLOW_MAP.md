@@ -87,15 +87,12 @@ This document maps active frontend pages and components to the Supabase tables, 
 ### `AskQuestionPage.jsx`
 | Operation | Backend | Details |
 |---|---|---|
-| Submit Question | INSERT `questions` | Generates ticket + `access_token` |
+| Load Categories | SELECT `question_categories` | Live categories (`isCategoryLive`) shown as "Purpose / Session"; `?category=` or default preselects |
+| Submit Question | INSERT `questions` (incl. `category`) | Generates ticket + `access_token` |
 | Fetch Thread | SELECT `questions` | Validates `token` via `sanitizePostgrestToken()` before `.or(...)` |
 | Follow-Up | RPC `add_question_followup` | Appends user follow-up message |
 
-### `ReflectAskQuestionPage.jsx`
-| Operation | Backend | Details |
-|---|---|---|
-| Fetch Projects | SELECT `projects` | Context lookup |
-| Submit / View Questions | INSERT / SELECT `reflect_questions` | Reflect Q&A submission |
+> `ReflectAskQuestionPage.jsx` was removed (2026-12-21); Reflect questions now go through `AskQuestionPage` with category `Reflect`.
 
 ### `SamarpanamPage.jsx`
 | Operation | Backend | Details |
@@ -120,10 +117,10 @@ This document maps active frontend pages and components to the Supabase tables, 
 | Upcoming Events Tab | SELECT `events`, `event_interests` | Event list & volunteer interest |
 | Toggle Interest | RPC `register_event_interest` / `revoke_event_interest` | Register/revoke interest |
 
-### `TasksPage.jsx`
+### `JainificTicketsPage.jsx` (was `TasksPage.jsx`)
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch Tasks | SELECT `tasks` + JOIN `projects(title)`, `events(title)` WHERE `assignee_id` | Assigned tasks (legacy `opportunities` queries removed) |
+| Fetch Jainific Tickets | SELECT `tasks` WHERE `assignee_id` AND `project_id` = Jainific | Task System retired; only Jainific tickets remain |
 | Update Status | UPDATE `tasks.status` WHERE `id` | Status change (`pending` / `in_progress` / `completed`) |
 
 ### `TimesheetPage.jsx`
@@ -216,7 +213,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 | Volunteers | SELECT / UPDATE `volunteers` | Search, filter, edit, PDF/Excel export |
 | Account Lifecycle | RPC `suspend_volunteer`, `reactivate_volunteer`, `terminate_volunteer` | Suspend, reactivate, permanently delete |
 | Projects | SELECT / UPDATE `projects` | View, archive, navigate to `/admin/add-project` or `/admin/edit-project/:id` |
-| Delegated Tabs | `AdminTasks`, `AdminTimesheets`, `AdminAppraisals`, `AdminInquiries`, `AdminEventRegistrations`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminSamarpanam`, `AdminPeopleDirectory`, `AdminVolunteerEvaluation`, `AdminBirthdays`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed); `selectedVolunteer` modal embeds `SingleVolunteerEvaluationCard` |
+| Delegated Tabs | `AdminTimesheets`, `AdminAppraisals`, `AdminEventRegistrations` (Registrations, embeds `AdminSamarpanam`), `AdminRequests`, `AdminFeedbacks`, `AdminQuestions`, `AdminIdeas`, `AdminSTC`, `AdminKalyanMitras`, `AdminPeopleDirectory`, `AdminVolunteerEvaluation`, `AdminBirthdays`, `BlogKnowledgeHub`, `DigitalJinshasanHub` | Loaded inside dashboard tabs (`AdminEvents` & `AdminOpportunities` removed); `selectedVolunteer` modal embeds `SingleVolunteerEvaluationCard` |
 
 ### `AdminAddProject.jsx` & `AdminEditProject.jsx`
 | Page | Backend | Details |
@@ -224,17 +221,28 @@ This document maps active frontend pages and components to the Supabase tables, 
 | `AdminAddProject.jsx` | Storage `project-banners` (`validateUploadFile`), INSERT `projects`, `project_volunteers` | Requires `isAuthorizedAdmin` |
 | `AdminEditProject.jsx` | Storage `project-banners`, `project-gallery` (`validateUploadFile`), CRUD `projects`, `project_volunteers`, `project_photos`, `project_feedback`, `event_registrations`, `kiva_registrations`, `kiva_sessions` | Also embeds `AdminRevaSessions` / `AdminKivaSessions` |
 
-### `AdminInquiries.jsx` (tab & `/admin/inquiries` via `AdminRoute`)
+### `AdminQuestions.jsx` (Q&A tab & `/admin/inquiries` via `AdminRoute`)
 | Operation | Backend | Details |
 |---|---|---|
-| Fetch & Delete | SELECT/DELETE `project_inquiries`, `project_feedback`, `reflect_questions`, `questions` | Tabbed inquiry/feedback/Q&A management |
+| Fetch & Delete | SELECT/DELETE `questions`; UPDATE `questions.category` | Category filter pills, per-question category change |
+| Categories | SELECT/INSERT/UPDATE/DELETE `question_categories` | Active toggle, date window, single default |
 | Reply / Status | RPC `admin_reply_question`, `toggle_question_status` | Thread replies & status updates |
 
+### `AdminRequests.jsx` (Inquiries & Requests tab)
+| Operation | Backend | Details |
+|---|---|---|
+| Fetch | SELECT `projects`, `project_inquiries`, `kiva_registrations`, `pathshalas` | Read-only, per-programme sub-sections, export |
+
+### `AdminFeedbacks.jsx` (Feedbacks tab)
+| Operation | Backend | Details |
+|---|---|---|
+| Fetch | SELECT `project_feedback`, `projects`, `events` | Programme → session grouping via `[Session: ...]` prefix |
+| Feature / Delete | UPDATE `is_featured` / DELETE `project_feedback` | Admin RLS (`is_admin()`) |
+
 ### Other Admin Sub-Pages
-- `AdminTasks.jsx`: CRUD `tasks` + Edge Function `send-task-email`
 - `AdminTimesheets.jsx`: SELECT/UPDATE `timesheets` + INSERT `notifications`
 - `AdminAppraisals.jsx`: SELECT `volunteers`, `timesheets`, `spiritual_task_assignments`; UPDATE `volunteers.rank`
-- `AdminEventRegistrations.jsx`: SELECT/DELETE `event_registrations`, Storage `project-gallery`
+- `AdminEventRegistrations.jsx`: SELECT/DELETE `event_registrations`, `kusumit_updhan_registrations`, COUNT `samarpanam_nominations`, Storage `project-gallery`
 - `AdminIdeas.jsx`: SELECT/UPDATE `ideas`
 - `AdminSTC.jsx`: CRUD `spiritual_tasks`, `spiritual_task_assignments`
 - `AdminKalyanMitras.jsx`: UPDATE `volunteers.kalyan_mitra` + Edge Function `assign-kalyan-mitra`
@@ -252,7 +260,7 @@ This document maps active frontend pages and components to the Supabase tables, 
 |---|---|---|
 | `send-birthday-email` | Postgres `pg_cron` via `pg_net` / authorized admin call | Daily at 08:00 AM IST (`30 2 * * *`); requires `x-admin-secret` or service-role Bearer |
 | `send-welcome-email` | `VolunteerForm.jsx` | After `register_volunteer_secure` RPC |
-| `send-task-email` | `AdminTasks.jsx`, `ManagerHub.jsx`, `TeamLeaderHub.jsx` | After task creation |
+| `send-task-email` | — (no longer called; Task System retired 2026-12-21) | — |
 | `send-event-registration-email` | `EventRegistrationPage.jsx` | After event registration |
 | `assign-kalyan-mitra` | `AdminDashboard.jsx`, `AdminKalyanMitras.jsx`, `PodManagementHub.jsx` | After KM assignment |
 | `notify-pod-assignment` | `OnboardingHub.jsx`, `PodManagementHub.jsx` | After pod assignment |

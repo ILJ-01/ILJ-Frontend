@@ -67,6 +67,7 @@ export async function registerVolunteer(formData) {
         if (!data.success) {
             return {
                 success: false,
+                code: data.code || null,
                 error: getSafeErrorMessage(data.error, 'Failed to register volunteer')
             };
         }
@@ -87,21 +88,23 @@ export async function registerVolunteer(formData) {
 }
 
 /**
- * Check if email already exists
- * @param {string} email - Email to check
- * @returns {Promise<boolean>}
+ * Duplicate check for volunteer registration.
+ * Email is compared case-insensitively; mobile numbers by their last 10 digits.
+ * Uses a SECURITY DEFINER RPC that only returns booleans (no volunteer data exposed).
+ * @returns {Promise<{ emailExists: boolean, phoneExists: boolean }>}
  */
-export async function checkEmailExists(email) {
-    const { data, error } = await supabase
-        .from('volunteers')
-        .select('email')
-        .eq('email', email)
-        .single();
-
-    if (error && error.code === 'PGRST116') {
-        // No rows found
-        return false;
+export async function checkVolunteerDuplicate(email, mobileNumber) {
+    const { data, error } = await supabase.rpc('check_volunteer_duplicate', {
+        p_email: email || '',
+        p_mobile: mobileNumber || '',
+    });
+    if (error) {
+        // Fail open here — register_volunteer_secure enforces the same rule server-side.
+        console.error('Duplicate check error:', getSafeErrorMessage(error));
+        return { emailExists: false, phoneExists: false };
     }
-
-    return !!data;
+    return {
+        emailExists: !!data?.email_exists,
+        phoneExists: !!data?.phone_exists,
+    };
 }

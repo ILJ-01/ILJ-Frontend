@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { formatWhatsAppPhone } from '@/lib/questionUtils';
+import NotifyModal from '@/components/NotifyModal';
 import {
     Cake,
     Calendar,
@@ -111,28 +112,24 @@ function sanitizeCell(val) {
     return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
 }
 
-function buildBirthdayWhatsAppUrl(person, selectedDateIso) {
-    const phone = formatWhatsAppPhone(person.phone);
-    if (!phone) return '';
-    const firstName = (person.fullName || 'Friend').trim().split(/\s+/)[0];
-    const parts = parseDobParts(selectedDateIso);
-    const todayIso = getLocalTodayIso();
-    const datePhrase =
-        selectedDateIso === todayIso
-            ? 'today'
-            : parts
-              ? `on ${parts.day} ${MONTH_NAMES[parts.month - 1]}`
-              : 'on your special day';
+// Official birthday wish (also used in the birthday email). "{name}" is replaced per person.
+const BIRTHDAY_MESSAGE = `Happy Birthday! 🎂
 
-    const message = [
-        `Jai Jinendra ${firstName} ji!`,
-        ``,
-        `Wishing you a very Happy Birthday ${datePhrase} from the entire I Love Jinshasan (ILJ) family!`,
-        `May this year bring you peace, good health, spiritual growth, and endless joy.`,
-    ].join('\n');
+Dear {full_name},
 
-    return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-}
+On behalf of the entire team I ❤️ Jinshasan (ILJ Foundation), we wish you a very Happy Birthday. Your spirit and dedication as a Shasan Sevak helps us to make a real impact.
+
+May this year bring you good health, joy, and countless moments of fulfillment. We are truly grateful to have you as part of our journey of service.
+
+With warm wishes,
+Team I ❤️ Jinshasan`;
+
+const toBirthdayRecipient = (person) => ({
+    id: person.key,
+    name: person.fullName,
+    phone: person.phone,
+    subtitle: (person.sources || []).join(', '),
+});
 
 export default function AdminBirthdays() {
     const [loading, setLoading] = useState(true);
@@ -142,6 +139,7 @@ export default function AdminBirthdays() {
     const [viewMode, setViewMode] = useState('date'); // 'date' | 'month' | 'all'
     const [sourceFilter, setSourceFilter] = useState('all');
     const [searchQuery, setSearchQuery] = useState('');
+    const [notifyRecipients, setNotifyRecipients] = useState(null);
 
     useEffect(() => {
         loadBirthdayData();
@@ -457,6 +455,15 @@ export default function AdminBirthdays() {
                         </button>
                         <button
                             type="button"
+                            onClick={() => setNotifyRecipients(filteredBirthdays.map(toBirthdayRecipient))}
+                            disabled={filteredBirthdays.length === 0}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors shadow-sm"
+                        >
+                            <MessageCircle className="h-4 w-4" />
+                            Wish all shown ({filteredBirthdays.length})
+                        </button>
+                        <button
+                            type="button"
                             onClick={handleExportExcel}
                             disabled={filteredBirthdays.length === 0}
                             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50 transition-colors shadow-sm"
@@ -633,10 +640,7 @@ export default function AdminBirthdays() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                     {filteredBirthdays.map((person) => {
-                        const waUrl = buildBirthdayWhatsAppUrl(
-                            person,
-                            viewMode === 'date' ? selectedDate : person.dobIso
-                        );
+                        const hasPhone = !!formatWhatsAppPhone(person.phone);
                         const turningAge = getTurningAge(person);
                         const isTodayMatch =
                             todayParts && person.mmdd === todayParts.mmdd;
@@ -728,16 +732,15 @@ export default function AdminBirthdays() {
                                 </div>
 
                                 <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
-                                    {waUrl ? (
-                                        <a
-                                            href={waUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-sm"
+                                    {hasPhone ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setNotifyRecipients([toBirthdayRecipient(person)])}
+                                            className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-sm cursor-pointer"
                                         >
                                             <MessageCircle className="h-4 w-4" />
                                             Notify via WhatsApp
-                                        </a>
+                                        </button>
                                     ) : (
                                         <span className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-gray-100 text-gray-400 text-xs font-medium cursor-not-allowed">
                                             <MessageCircle className="h-4 w-4" />
@@ -750,6 +753,18 @@ export default function AdminBirthdays() {
                     })}
                 </div>
             )}
+            <NotifyModal
+                open={!!notifyRecipients}
+                onClose={() => setNotifyRecipients(null)}
+                recipients={notifyRecipients || []}
+                title={
+                    notifyRecipients?.length === 1
+                        ? `Birthday wish for ${notifyRecipients[0].name}`
+                        : `Birthday wishes (${notifyRecipients?.length || 0})`
+                }
+                defaultMessage={BIRTHDAY_MESSAGE}
+                storageKey="ilj_birthday_notify_template_v2"
+            />
         </div>
     );
 }

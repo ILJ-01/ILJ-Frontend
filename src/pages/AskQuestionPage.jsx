@@ -27,7 +27,8 @@ import {
 } from "lucide-react";
 import {
   decodeQuestionToken,
-  getQuestionThreadUrl
+  getQuestionThreadUrl,
+  isCategoryLive
 } from "@/lib/questionUtils";
 import { sanitizePostgrestToken } from "@/lib/security";
 
@@ -48,8 +49,39 @@ export default function AskQuestionPage() {
     address: "",
     age: "",
     question: "",
+    category: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Admin-managed question categories (e.g. Reflect, Jainific). Only "live" ones are offered.
+  const [liveCategories, setLiveCategories] = useState([]);
+  const requestedCategory = searchParams.get("category") || "";
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadCategories = async () => {
+      const { data, error } = await supabase
+        .from("question_categories")
+        .select("id, name, description, is_active, is_default, active_from, active_until, sort_order")
+        .order("sort_order", { ascending: true });
+      if (cancelled || error) return;
+      const live = (data || []).filter((c) => isCategoryLive(c));
+      setLiveCategories(live);
+      // Preselect: ?category= link (case-insensitive) → otherwise the live default category
+      const fromLink = live.find(
+        (c) => c.name.toLowerCase() === requestedCategory.trim().toLowerCase()
+      );
+      const fallback = live.find((c) => c.is_default);
+      const preselect = fromLink || fallback;
+      if (preselect) {
+        setForm((prev) => (prev.category ? prev : { ...prev, category: preselect.name }));
+      }
+    };
+    loadCategories();
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedCategory]);
   const [submittedQuestion, setSubmittedQuestion] = useState(null);
   const [formError, setFormError] = useState("");
 
@@ -194,6 +226,7 @@ export default function AskQuestionPage() {
         age: parsedAge,
         question: form.question.trim(),
         status: "pending",
+        category: form.category || null,
       };
 
       const { data, error: insertError } = await supabase
@@ -223,6 +256,7 @@ export default function AskQuestionPage() {
       address: "",
       age: "",
       question: "",
+      category: "",
     });
     setSubmittedQuestion(null);
     setFormError("");
@@ -876,6 +910,33 @@ export default function AskQuestionPage() {
                     />
                   </div>
                 </div>
+
+                {/* Purpose / Session (admin-managed categories) */}
+                {liveCategories.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-1.5">
+                      Purpose / Session <span className="text-gray-400 font-normal lowercase">(optional)</span>
+                    </label>
+                    <select
+                      name="category"
+                      value={form.category}
+                      onChange={handleChange}
+                      className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white focus:border-[#ae2b2b] focus:ring-2 focus:ring-[#ae2b2b]/15 outline-none text-sm font-medium transition"
+                    >
+                      <option value="">Select (if applicable)</option>
+                      {liveCategories.map((c) => (
+                        <option key={c.id} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    {liveCategories.find((c) => c.name === form.category)?.description && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        {liveCategories.find((c) => c.name === form.category).description}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Question */}
                 <div>

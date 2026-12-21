@@ -42,6 +42,13 @@
 | `digital_jinshasan_activities` | — | Per-activity requirement status, assignments & workflow under each `DJ-NNN` ticket |
 | `digital_jinshasan_feedback` | — | Activity-specific 5-star ratings & feedback linked to `digital_jinshasan_activities` |
 | `articles` | 2 | Published articles & reflections (with `src/data/articles.json` fallback) |
+| `kusumit_updhan_registrations` | 2 | Kusumit Updhan (18-day camp) registrations |
+| `pm_tickets` | 0 | People Management tickets (`PM-NNN`, activity_type Calls/Messages/Other, pods_linked sequence) |
+| `pm_ticket_assignees` | 0 | Per-volunteer assignment & status (Pending → Done - Approval Pending → Done & Approved / Changes Required) |
+| `pm_ticket_feedback` | 0 | 5-parameter ratings per assignee (`criterion_1..5`) |
+| `volunteer_remarks` | 0 | Internal remarks against volunteers (`volunteer_id`, `project_id`, `remark`, `created_by`, `created_by_name`); RLS `is_pod_staff()` |
+| `site_settings` | 0 | Key/value JSON site settings (`home_page` = homepage content); public read, `is_pod_staff()` write |
+| `question_categories` | 3 | Admin-managed Q&A categories (`name`, `description`, `is_active`, `is_default`, `active_from`, `active_until`, `sort_order`); public SELECT, `is_admin()` write |
 
 ---
 
@@ -123,7 +130,7 @@ The central table holding all volunteer profiles. Also linked to Supabase Auth (
 | `updated_at` | timestamptz | YES | `now()` |
 
 ### 2.3 `project_volunteers` — Project Assignments
-Columns: `id`, `project_id` (FK → `projects.id`), `volunteer_id` (FK → `volunteers.id`), `assigned_at`, `status` (`'approved'`), `engagement_status` (`'pending'`).
+Columns: `id`, `project_id` (FK → `projects.id`), `volunteer_id` (FK → `volunteers.id`), `assigned_at`, `status` (`'approved'`), `engagement_status` (`'pending'`), `source` (`manual`/`auto`), `connected_at`, `connected_by` (Pod Head "Connected with Volunteer"). Unique `(project_id, volunteer_id)`. Auto-filled for new volunteers by `trg_auto_allocate_volunteer_pods`.
 
 ### 2.4 `tasks` — Volunteer Task Assignments
 Columns: `id`, `title`, `description`, `project_id` (FK → `projects.id`), `event_id` (FK → `events.id`), `assignee_id` (FK → `volunteers.id`), `deadline`, `status` (`pending` → `in_progress` → `completed`), `rating`, `feedback_comments`, `created_at`.
@@ -142,8 +149,8 @@ Columns: `id`, `volunteer_id`, `project_id`, `event_id`, `role`, `hours`, `work_
 - **`spiritual_task_assignments`**: `id`, `task_id`, `volunteer_id`, `status`, `completed_at`, `created_at`.
 
 ### 2.8 Q&A, Library, Sessions, Nominations, Blog & Knowledge, and Content Tables
-- **`questions`**: `id`, `name`, `phone_no`, `email`, `gender`, `address`, `age`, `question`, `status`, `admin_reply`, `replied_at`, `created_at`, `ticket_no`, `access_token`, `conversation` (jsonb thread), `updated_at`.
-- **`reflect_questions`**: `id` (`gen_random_uuid()`), `project_id`, `session`, `is_anonymous` (default `false`), `name`, `mobile`, `age`, `email`, `city`, `question` (`NOT NULL`), `created_at`, `admin_reply`, `replied_at`, `reference_code`.
+- **`questions`**: `id`, `name`, `phone_no`, `email`, `gender`, `address`, `age`, `question`, `status`, `admin_reply`, `replied_at`, `created_at`, `ticket_no`, `access_token`, `conversation` (jsonb thread), `updated_at`, `category` (matches `question_categories.name`; added 2026-12-21).
+- **`reflect_questions`** (legacy, read-only backup; rows copied into `questions` with category `Reflect` on 2026-12-21): `id` (`gen_random_uuid()`), `project_id`, `session`, `is_anonymous` (default `false`), `name`, `mobile`, `age`, `email`, `city`, `question` (`NOT NULL`), `created_at`, `admin_reply`, `replied_at`, `reference_code`.
 - **`event_registrations`**: `id`, `project_id`, `full_name`, `whatsapp_number`, `age`, `address`, `sangh_name`, `payment_screenshot_url`, `created_at`, `email`, `dob`, `mobile_number`, `is_vihar_sevika`, `photograph_url`, `fathers_name`, `emergency_contact_*`, `supported_file_url`, `payment_date`, `vihar_seva_head_*`, `mothers_name`, `contact_no_3`, `education_details`, `dharmik_education`, `hobbies`, `medical_information`, `gender`.
 - **`event_interests` / `announcement_interests`**: `(id, event_id|announcement_id, volunteer_id, created_at)`.
 - **`project_inquiries` / `project_feedback` / `project_photos`**: Project contact inquiries, featured/public feedback ratings, and gallery photo URLs.

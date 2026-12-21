@@ -81,7 +81,7 @@ export default function DashboardLayout({ children }) {
     const menuItems = [
         { icon: Lightbulb, label: "Share an Idea", path: "/dashboard/share-idea" },
         { icon: FolderOpen, label: "Pods", path: "/dashboard/assigned-projects" },
-        { icon: CheckSquare, label: "Tasks", path: "/dashboard/tasks" },
+        { icon: CheckSquare, label: "My Tickets", path: "/dashboard/my-tickets" },
         { icon: Clock, label: "Timesheet", path: "/dashboard/timesheet" },
         { icon: Activity, label: "Spiritual Tasks", path: "/dashboard/stc" },
         { icon: User, label: "My Profile", path: "/dashboard/profile" },

@@ -60,7 +60,7 @@ export const POD_TICKET_CONFIGS = [
     ],
     categoryKeywords: ["event planning", "event management", "public speaking", "photography"],
     workspacePath: "/dashboard/pod-management",
-    adminTab: "tasks",
+    adminTab: "tickets",
   },
 ];
 

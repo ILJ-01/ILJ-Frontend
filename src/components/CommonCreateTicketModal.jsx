@@ -69,6 +69,7 @@ export default function CommonCreateTicketModal({
   onOpenChange,
   onCreated,
   isAdminContext = false,
+  initialPodCode = "", // open directly on a Pod's ticket form (Pod Head dashboard)
 }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -112,12 +113,14 @@ export default function CommonCreateTicketModal({
   });
 
   const [podToAdd, setPodToAdd] = useState("");
+  const [autoSelectedPod, setAutoSelectedPod] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setSelectedPodCode("");
     setCreatedResult(null);
     setPodToAdd("");
+    setAutoSelectedPod(false);
     loadLookups();
   }, [open]);
 
@@ -523,7 +526,7 @@ export default function CommonCreateTicketModal({
         jnForm.description.trim()
           ? `\nDetails: ${jnForm.description.trim()}`
           : ""
-      }\n\nPlease check your Tasks dashboard.\n\nWarm regards,\nI Love Jinshasan Team`;
+      }\n\nPlease check My Tickets on your dashboard.\n\nWarm regards,\nI Love Jinshasan Team`;
       const waUrl = cleanPhone
         ? `https://wa.me/${cleanPhone}?text=${encodeURIComponent(waMsg)}`
         : "";
@@ -545,6 +548,16 @@ export default function CommonCreateTicketModal({
       setSaving(false);
     }
   };
+
+  // Jump straight to the requested Pod's form once lookups have loaded
+  useEffect(() => {
+    if (!open || autoSelectedPod || loadingLookups || !projects.length) return;
+    if (initialPodCode && POD_CONFIG_BY_CODE[initialPodCode]) {
+      handleSelectPod(initialPodCode);
+    }
+    setAutoSelectedPod(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, autoSelectedPod, loadingLookups, projects.length, initialPodCode]);
 
   const selectedPod = POD_CONFIG_BY_CODE[selectedPodCode];
 

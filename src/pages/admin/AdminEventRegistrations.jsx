@@ -4,12 +4,27 @@ import { Calendar, User, Phone, MapPin, Image as ImageIcon, Loader2, ChevronDown
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import AdminSamarpanam from './AdminSamarpanam';
+
+const SAMARPANAM_SECTION = 'samarpanam';
+
+// Short, friendly sub-section labels for known programmes. Any new programme
+// (a new project with registrations) automatically gets its own sub-section
+// using its project title.
+const SECTION_LABELS = {
+    'PRJ-008-02': 'Reflect',
+    'PRJ-008-01': 'Reconnect',
+    'PRJ-002': 'Veer-Vanshaj',
+    'KU-2027': 'Kusumit Updhan',
+};
 
 const AdminEventRegistrations = () => {
     const [registrations, setRegistrations] = useState([]);
     const [selectedReg, setSelectedReg] = useState(null);
     const [loading, setLoading] = useState(true);
     const [expandedProjects, setExpandedProjects] = useState({ 'kusumit-updhan': true });
+    const [activeSection, setActiveSection] = useState('all');
+    const [samarpanamCount, setSamarpanamCount] = useState(null);
 
     useEffect(() => {
         fetchRegistrations();
@@ -18,7 +33,7 @@ const AdminEventRegistrations = () => {
     const fetchRegistrations = async () => {
         try {
             setLoading(true);
-            const [eventRes, kuRes] = await Promise.all([
+            const [eventRes, kuRes, samRes] = await Promise.all([
                 supabase
                     .from('event_registrations')
                     .select(`
@@ -32,8 +47,13 @@ const AdminEventRegistrations = () => {
                 supabase
                     .from('kusumit_updhan_registrations')
                     .select('*')
-                    .order('created_at', { ascending: false })
+                    .order('created_at', { ascending: false }),
+                supabase
+                    .from('samarpanam_nominations')
+                    .select('id', { count: 'exact', head: true })
             ]);
+
+            if (!samRes.error) setSamarpanamCount(samRes.count ?? 0);
 
             if (eventRes.error) throw eventRes.error;
             if (kuRes.error) {
@@ -392,19 +412,59 @@ const AdminEventRegistrations = () => {
     }, {});
 
     const groups = Object.entries(groupedRegistrations);
+    const sectionLabel = (project) =>
+        SECTION_LABELS[project?.project_code] || project?.title || 'Other';
+    const visibleGroups = activeSection === 'all'
+        ? groups
+        : groups.filter(([projectId]) => projectId === activeSection);
+    const totalEventRegs = registrations.length;
 
     return (
         <div className="space-y-6">
             <div className="flex justify-between items-end border-b border-gray-200 pb-4">
                 <div>
                     <h2 className="text-2xl font-bold text-gray-900 font-serif flex items-center gap-2">
-                        <Calendar className="text-[#ae2b2b] h-6 w-6" /> Event Registrations
+                        <Calendar className="text-[#ae2b2b] h-6 w-6" /> Registrations
                     </h2>
-                    <p className="text-sm text-gray-500 mt-1">Review registrations for upcoming events and workshops.</p>
+                    <p className="text-sm text-gray-500 mt-1">All programme registrations in one place. New programmes appear here automatically.</p>
                 </div>
             </div>
 
-            {groups.length === 0 ? (
+            {/* Programme sub-sections */}
+            <div className="flex flex-wrap gap-2">
+                {[
+                    { id: 'all', label: 'All Programmes', count: totalEventRegs },
+                    ...groups.map(([projectId, g]) => ({
+                        id: projectId,
+                        label: sectionLabel(g.project),
+                        count: g.registrations.length,
+                    })),
+                    { id: SAMARPANAM_SECTION, label: 'Samarpanam', count: samarpanamCount },
+                ].map((s) => (
+                    <button
+                        key={s.id}
+                        onClick={() => {
+                            setActiveSection(s.id);
+                            if (s.id !== 'all' && s.id !== SAMARPANAM_SECTION) {
+                                setExpandedProjects((prev) => ({ ...prev, [s.id]: true }));
+                            }
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${activeSection === s.id
+                            ? 'bg-[#ae2b2b] text-white border-[#ae2b2b]'
+                            : 'bg-white text-gray-600 border-gray-200 hover:border-[#ae2b2b]/40 hover:text-[#ae2b2b]'
+                            }`}
+                    >
+                        {s.label}
+                        {s.count !== null && s.count !== undefined && (
+                            <span className={`ml-1.5 ${activeSection === s.id ? 'text-white/80' : 'text-gray-400'}`}>({s.count})</span>
+                        )}
+                    </button>
+                ))}
+            </div>
+
+            {activeSection === SAMARPANAM_SECTION ? (
+                <AdminSamarpanam />
+            ) : visibleGroups.length === 0 ? (
                 <div className="text-center py-20 bg-white rounded-xl border border-dashed border-gray-300">
                     <Calendar className="h-12 w-12 text-gray-300 mx-auto mb-4" />
                     <h3 className="text-lg font-medium text-gray-900">No Registrations Found</h3>
@@ -412,7 +472,7 @@ const AdminEventRegistrations = () => {
                 </div>
             ) : (
                 <div className="space-y-6">
-                    {groups.map(([projectId, { project, registrations }]) => (
+                    {visibleGroups.map(([projectId, { project, registrations }]) => (
                         <div key={projectId} className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden text-sm">
                             <button
                                 onClick={() => toggleProject(projectId)}

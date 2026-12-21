@@ -4,8 +4,8 @@ import {
     Users, Search, CheckCircle, Mail, Phone, MapPin, 
     MessageSquare, ClipboardList, UserCheck, AlertCircle,
     Briefcase, Clock, History, CheckSquare, Award, Plus,
-    Trash2, Check, X, Archive, Star, FileSpreadsheet, RotateCcw,
-    Lightbulb, Calendar, Download
+    Trash2, Check, X, FileSpreadsheet, RotateCcw,
+    Lightbulb, Calendar, Download, Ticket
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import * as XLSX from 'xlsx';
@@ -13,13 +13,22 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import AdminRevaSessions from '../admin/AdminRevaSessions';
 import AdminKivaSessions from '../admin/AdminKivaSessions';
+import PodVolunteerSummary from '@/components/pods/PodVolunteerSummary';
+import PodTicketsPanel from '@/components/tickets/PodTicketsPanel';
+import CommonCreateTicketModal from '@/components/CommonCreateTicketModal';
+import { POD_CONFIG_BY_CODE } from '@/lib/podVolunteerFilter';
+import PMOnboarding from '@/components/pm/PMOnboarding';
+import PMVolunteerSummary from '@/components/pm/PMVolunteerSummary';
+import PMTickets from '@/components/pm/PMTickets';
+import { PEOPLE_MANAGEMENT_PROJECT_CODE } from '@/lib/peopleManagement';
 
 const TABS = [
     { id: 'overview', label: 'Overview', icon: Briefcase },
+    { id: 'volunteer-summary', label: 'Volunteer Summary', icon: UserCheck },
+    { id: 'tickets', label: 'Tickets', icon: Ticket },
     { id: 'team', label: 'Team Members', icon: Users },
     { id: 'approvals', label: 'Approvals', icon: Clock },
-    { id: 'history', label: 'History', icon: History },
-    { id: 'tasks', label: 'Assign Tasks', icon: CheckSquare }
+    { id: 'history', label: 'History', icon: History }
 ];
 
 const PodManagementHub = () => {
@@ -27,10 +36,11 @@ const PodManagementHub = () => {
     const [projects, setProjects] = useState([]);
     const [selectedProjectId, setSelectedProjectId] = useState('');
     const [activeTab, setActiveTab] = useState('overview');
+    const [showPodTicketModal, setShowPodTicketModal] = useState(false);
+    const [ticketRefreshKey, setTicketRefreshKey] = useState(0);
     
     // Data states
     const [teamMembers, setTeamMembers] = useState([]);
-    const [teamTasks, setTeamTasks] = useState([]);
     const [pendingTimesheets, setPendingTimesheets] = useState([]);
     const [historyTimesheets, setHistoryTimesheets] = useState([]);
     const [pendingIdeas, setPendingIdeas] = useState([]);
@@ -40,33 +50,18 @@ const PodManagementHub = () => {
     // Loaders
     const [loadingProjects, setLoadingProjects] = useState(true);
     const [loadingData, setLoadingData] = useState(true);
-    const [creatingTask, setCreatingTask] = useState(false);
     
     // Search/UI states
     const [searchTerm, setSearchTerm] = useState('');
     const [manageTeamSearch, setManageTeamSearch] = useState('');
     const [showManageTeamList, setShowManageTeamList] = useState(false);
-    const [volunteerSearch, setVolunteerSearch] = useState('');
-    const [showVolList, setShowVolList] = useState(false);
-    const [showArchivedTasks, setShowArchivedTasks] = useState(false);
     const [selectedVolunteer, setSelectedVolunteer] = useState(null);
-    const [selectedTaskForFeedback, setSelectedTaskForFeedback] = useState(null);
     const [editingProject, setEditingProject] = useState(null);
     const [toastMessage, setToastMessage] = useState('');
     
     // Status indicators
     const [isUpdating, setIsUpdating] = useState({ state: false, id: null });
     const [isUpdatingActivity, setIsUpdatingActivity] = useState({ state: false, id: null });
-    
-    // Task parameters
-    const [assignmentType, setAssignmentType] = useState('volunteer');
-    const [taskForm, setTaskForm] = useState({
-        title: "",
-        description: "",
-        projectId: "",
-        assigneeId: "",
-        deadline: ""
-    });
 
     // Kiva and Reva Extra States
     const [eventRegistrations, setEventRegistrations] = useState([]);
@@ -90,11 +85,16 @@ const PodManagementHub = () => {
     useEffect(() => {
         if (selectedProjectId) {
             fetchProjectData(selectedProjectId);
-            setTaskForm(prev => ({ ...prev, projectId: selectedProjectId }));
             const proj = projects.find(p => p.id === selectedProjectId);
             if (proj) {
                 const isRevaOrKiva = proj.project_code === 'PRJ-010' || proj.project_code === 'PRJ-009';
+                const isPM = proj.project_code === PEOPLE_MANAGEMENT_PROJECT_CODE;
                 if (!isRevaOrKiva && (activeTab === 'schedule' || activeTab === 'registrations')) {
+                    setActiveTab('overview');
+                }
+                if (isPM && !['pm-onboarding', 'pm-summary', 'pm-tickets', 'tickets', 'overview', 'team', 'approvals', 'history'].includes(activeTab)) {
+                    setActiveTab('pm-onboarding');
+                } else if (!isPM && activeTab.startsWith('pm-')) {
                     setActiveTab('overview');
                 }
             }
@@ -136,7 +136,6 @@ const PodManagementHub = () => {
 
     const clearProjectData = () => {
         setTeamMembers([]);
-        setTeamTasks([]);
         setPendingTimesheets([]);
         setHistoryTimesheets([]);
         setPendingIdeas([]);
@@ -185,25 +184,6 @@ const PodManagementHub = () => {
             })) || [];
             setTeamMembers(formattedTeam);
 
-            // 2. Team Tasks
-            const { data: tasksData, error: tasksError } = await supabase
-                .from('tasks')
-                .select(`
-                    id,
-                    title,
-                    description,
-                    status,
-                    deadline,
-                    rating,
-                    feedback_comments,
-                    assignee:volunteers(id, first_name, last_name, ilj_id, designation, secondary_designation)
-                `)
-                .eq('project_id', projId)
-                .order('created_at', { ascending: false });
-
-            if (tasksError) throw tasksError;
-            setTeamTasks(tasksData || []);
-
             // 3. Timesheets
             const { data: tsData, error: tsError } = await supabase
                 .from('timesheets')
@@ -236,7 +216,7 @@ const PodManagementHub = () => {
             setPendingIdeas((ideasData || []).filter(i => i.status === 'pending'));
             setHistoryIdeas((ideasData || []).filter(i => ['approved', 'reviewed', 'rejected'].includes(i.status)));
 
-            // 5. Fetch all volunteers for onboarding / task assign searches
+            // 5. Fetch all volunteers for onboarding searches
             const { data: volData, error: volError } = await supabase
                 .from('volunteers')
                 .select('id, first_name, last_name, ilj_id, email')
@@ -455,139 +435,6 @@ const PodManagementHub = () => {
         }
     };
 
-    const handleCreateTask = async (e) => {
-        e.preventDefault();
-        if (creatingTask) return;
-        setCreatingTask(true);
-
-        try {
-            const project = projects.find(p => p.id === taskForm.projectId);
-
-            if (assignmentType === 'general') {
-                const { error } = await supabase.from('announcements').insert({
-                    title: taskForm.title,
-                    message: taskForm.description,
-                    project_id: taskForm.projectId,
-                    created_by: user.id,
-                    type: 'task_opportunity',
-                    deadline: taskForm.deadline || null
-                });
-
-                if (error) throw error;
-                setToastMessage("Opportunity posted successfully!");
-                setTimeout(() => setToastMessage(''), 3000);
-                fetchProjectData(selectedProjectId);
-
-            } else if (assignmentType === 'team') {
-                if (teamMembers.length === 0) {
-                    alert("No team members found in this project to assign tasks to.");
-                    setCreatingTask(false);
-                    return;
-                }
-
-                const tasksToInsert = teamMembers.map(m => ({
-                    title: taskForm.title,
-                    description: taskForm.description,
-                    project_id: taskForm.projectId,
-                    assignee_id: m.id,
-                    deadline: taskForm.deadline || null,
-                    status: 'pending'
-                }));
-
-                const { error: insertError } = await supabase.from('tasks').insert(tasksToInsert);
-                if (insertError) throw insertError;
-
-                // Send Emails in background
-                teamMembers.forEach(async (m) => {
-                    if (m.email) {
-                        try {
-                            await supabase.functions.invoke('send-task-email', {
-                                body: {
-                                    to: m.email,
-                                    assignee_name: `${m.first_name} ${m.last_name}`,
-                                    manager_name: `${user.first_name} ${user.last_name}`,
-                                    project_title: project?.title || 'Unknown Project',
-                                    task_title: taskForm.title,
-                                    task_description: taskForm.description,
-                                    deadline: taskForm.deadline
-                                }
-                            });
-                        } catch (invokeError) {
-                            console.error("Email notification failed for " + m.email, invokeError);
-                        }
-                    }
-                });
-
-                // Notifications
-                const notificationsToInsert = teamMembers.map(m => ({
-                    user_id: m.id,
-                    message: `New Task Assigned: ${taskForm.title} in project ${project?.title || 'Unknown'}`,
-                    is_read: false
-                }));
-                await supabase.from('notifications').insert(notificationsToInsert);
-
-                setToastMessage(`Task assigned to ${tasksToInsert.length} team members!`);
-                setTimeout(() => setToastMessage(''), 3000);
-
-            } else {
-                if (!taskForm.assigneeId) {
-                    alert("Please select a volunteer assignee.");
-                    setCreatingTask(false);
-                    return;
-                }
-
-                const { error } = await supabase.from('tasks').insert({
-                    title: taskForm.title,
-                    description: taskForm.description,
-                    project_id: taskForm.projectId,
-                    assignee_id: taskForm.assigneeId,
-                    deadline: taskForm.deadline || null,
-                    status: 'pending'
-                });
-
-                if (error) throw error;
-
-                const assignee = allVolunteers.find(v => v.id === taskForm.assigneeId);
-                if (assignee?.email) {
-                    try {
-                        await supabase.functions.invoke('send-task-email', {
-                            body: {
-                                to: assignee.email,
-                                assignee_name: `${assignee.first_name} ${assignee.last_name}`,
-                                manager_name: `${user.first_name} ${user.last_name}`,
-                                project_title: project?.title || 'Unknown Project',
-                                task_title: taskForm.title,
-                                task_description: taskForm.description,
-                                deadline: taskForm.deadline
-                            }
-                        });
-                    } catch (emailErr) {
-                        console.error("Task assignment email failed:", emailErr);
-                    }
-                }
-
-                await supabase.from('notifications').insert({
-                    user_id: taskForm.assigneeId,
-                    message: `New Task Assigned: ${taskForm.title} in project ${project?.title || 'Unknown'}`,
-                    is_read: false
-                });
-
-                setToastMessage("Task successfully assigned!");
-                setTimeout(() => setToastMessage(''), 3000);
-            }
-
-            setTaskForm({ ...taskForm, title: "", description: "", assigneeId: "" });
-            setVolunteerSearch("");
-            fetchProjectData(selectedProjectId);
-
-        } catch (error) {
-            console.error("Task Creation Error:", error);
-            alert("Failed to assign task: " + error.message);
-        } finally {
-            setCreatingTask(false);
-        }
-    };
-
     const handleUpdateProject = async (e) => {
         e.preventDefault();
         try {
@@ -609,24 +456,6 @@ const PodManagementHub = () => {
         } catch (error) {
             console.error("Project Update Error:", error);
             alert("Failed to update project.");
-        }
-    };
-
-    const handleFeedbackSubmit = async (taskId, rating, comments) => {
-        try {
-            const { error } = await supabase
-                .from('tasks')
-                .update({ rating: parseInt(rating), feedback_comments: comments })
-                .eq('id', taskId);
-
-            if (error) throw error;
-
-            setTeamTasks(prev => prev.map(t => t.id === taskId ? { ...t, rating, feedback_comments: comments } : t));
-            setSelectedTaskForFeedback(null);
-            setToastMessage("Task rated and feedback saved!");
-            setTimeout(() => setToastMessage(''), 3000);
-        } catch (err) {
-            alert("Error saving feedback: " + err.message);
         }
     };
 
@@ -1274,128 +1103,6 @@ const PodManagementHub = () => {
                     )}
                 </div>
 
-                {/* Team Tasks Section */}
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-6 gap-4">
-                        <h3 className="font-bold text-gray-900 border-l-4 border-[#ae2b2b] pl-3">Team Task Status</h3>
-                        <div className="flex flex-wrap items-center gap-4">
-                            <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
-                                <span className="text-xs text-gray-500">In Progress</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-green-500"></div>
-                                <span className="text-xs text-gray-500">Completed</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                                <div className="w-2.5 h-2.5 rounded-full bg-red-400"></div>
-                                <span className="text-xs text-gray-500">Pending</span>
-                            </div>
-                            <button
-                                onClick={() => setShowArchivedTasks(!showArchivedTasks)}
-                                className={`text-xs px-2 py-1 rounded border transition-colors ${showArchivedTasks ? 'bg-amber-100 border-amber-300 text-amber-700' : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'}`}
-                            >
-                                {showArchivedTasks ? 'Show Active' : 'Show Archived'}
-                            </button>
-                        </div>
-                    </div>
-
-                    {teamTasks.filter(t => showArchivedTasks ? t.status === 'archived' : t.status !== 'archived').length === 0 ? (
-                        <div className="text-center py-8 text-gray-400 border border-dashed rounded-lg text-xs font-semibold">
-                            {showArchivedTasks ? 'No archived tasks found.' : 'No tasks found for this pod.'}
-                        </div>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-xs text-left">
-                                <thead>
-                                    <tr className="text-gray-500 border-b pb-3 font-bold">
-                                        <th className="pb-3">Volunteer</th>
-                                        <th className="pb-3">Task Title</th>
-                                        <th className="pb-3">Status</th>
-                                        <th className="pb-3">Deadline</th>
-                                        <th className="pb-3 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-50 text-gray-700">
-                                    {teamTasks
-                                        .filter(t => showArchivedTasks ? t.status === 'archived' : t.status !== 'archived')
-                                        .map(task => (
-                                            <tr key={task.id} className="hover:bg-gray-50 transition-colors">
-                                                <td className="py-3">
-                                                    <div className="flex flex-col">
-                                                        <p className="font-semibold text-gray-905">{task.assignee?.first_name} {task.assignee?.last_name}</p>
-                                                        <p className="text-[10px] text-gray-400 font-mono mt-0.5">{task.assignee?.ilj_id}</p>
-                                                    </div>
-                                                </td>
-                                                <td className="py-3 font-semibold text-gray-750">{task.title}</td>
-                                                <td className="py-3">
-                                                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider
-                                                        ${task.status === 'completed' ? 'bg-green-100 text-green-700' :
-                                                          task.status === 'in_progress' ? 'bg-blue-100 text-blue-700' :
-                                                          'bg-red-50 text-red-600'}
-                                                    `}>
-                                                        {task.status.replace('_', ' ')}
-                                                    </span>
-                                                </td>
-                                                <td className="py-3 text-gray-500 font-mono">
-                                                    {task.deadline ? new Date(task.deadline).toLocaleDateString() : '-'}
-                                                </td>
-                                                <td className="py-3 text-right">
-                                                    <div className="flex items-center justify-end gap-1.5">
-                                                        <button
-                                                            onClick={async () => {
-                                                                const newStatus = task.status === 'archived' ? 'pending' : 'archived';
-                                                                const { error } = await supabase.from('tasks').update({ status: newStatus }).eq('id', task.id);
-                                                                if (error) {
-                                                                    console.error(error);
-                                                                    alert("Failed to update status");
-                                                                }
-                                                                else fetchProjectData(selectedProjectId);
-                                                            }}
-                                                            className="text-gray-400 hover:text-amber-600 p-1.5 rounded hover:bg-amber-50 transition-colors"
-                                                            title={task.status === 'archived' ? "Unarchive" : "Archive Task"}
-                                                        >
-                                                            <Archive className="h-4 w-4" />
-                                                        </button>
-                                                        <button
-                                                            onClick={async () => {
-                                                                if (!confirm("Are you sure you want to delete this task? This cannot be undone.")) return;
-                                                                const { error } = await supabase.from('tasks').delete().eq('id', task.id);
-                                                                if (error) {
-                                                                    console.error(error);
-                                                                    alert("Failed to delete task");
-                                                                } else {
-                                                                    fetchProjectData(selectedProjectId);
-                                                                }
-                                                            }}
-                                                            className="text-gray-400 hover:text-red-600 p-1.5 rounded hover:bg-red-50 transition-colors"
-                                                            title="Delete Task"
-                                                        >
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </button>
-                                                        {task.status === 'completed' && (
-                                                            <button
-                                                                onClick={() => setSelectedTaskForFeedback(task)}
-                                                                className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold transition-all shadow-sm
-                                                                    ${task.rating
-                                                                        ? 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
-                                                                        : 'bg-[#ae2b2b] text-white hover:bg-[#8b1e1e]'
-                                                                    }`}
-                                                            >
-                                                                <Star className={`h-3 w-3 ${task.rating ? 'fill-amber-500' : ''}`} />
-                                                                {task.rating ? task.rating : 'Rate'}
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </div>
-
                 <div className="flex justify-end mt-4">
                     <button
                         onClick={handleExportTeam}
@@ -1617,144 +1324,6 @@ const PodManagementHub = () => {
                         </div>
                     )}
                 </div>
-            </div>
-        );
-    };
-
-    const renderTasksTab = () => {
-        return (
-            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 md:p-8 max-w-2xl mx-auto animate-in fade-in duration-300">
-                <h2 className="text-lg font-bold text-gray-900 mb-6 font-serif border-b pb-3">Create New Task / Opportunity</h2>
-                
-                <form onSubmit={handleCreateTask} className="space-y-5">
-                    <div>
-                        <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Assignment Type</label>
-                        <div className="grid grid-cols-3 gap-2">
-                            {[
-                                { id: 'volunteer', label: 'Single Member' },
-                                { id: 'team', label: 'Entire Team' },
-                                { id: 'general', label: 'General Opp.' }
-                            ].map(type => (
-                                <button
-                                    key={type.id}
-                                    type="button"
-                                    onClick={() => setAssignmentType(type.id)}
-                                    className={`py-2 px-3 text-xs font-bold rounded-lg border transition-all text-center
-                                        ${assignmentType === type.id
-                                            ? 'bg-[#ae2b2b] text-white border-[#ae2b2b] shadow-sm'
-                                            : 'bg-white text-gray-655 border-gray-200 hover:bg-gray-50'
-                                        }
-                                    `}
-                                >
-                                    {type.label}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    {assignmentType === 'volunteer' && (
-                        <div>
-                            <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Assign To (Volunteer)</label>
-                            <div className="relative">
-                                <div className="relative">
-                                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                                    <input
-                                        type="text"
-                                        className="w-full pl-9 border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-semibold"
-                                        placeholder="Search by name or ILJ ID..."
-                                        value={volunteerSearch}
-                                        onChange={(e) => {
-                                            setVolunteerSearch(e.target.value);
-                                            setShowVolList(true);
-                                        }}
-                                        onFocus={() => setShowVolList(true)}
-                                    />
-                                </div>
-
-                                {showVolList && volunteerSearch && (
-                                    <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                                        {allVolunteers
-                                            .filter(v => {
-                                                const fullName = `${v.first_name || ''} ${v.last_name || ''}`.toLowerCase();
-                                                const iljId = (v.ilj_id || '').toLowerCase();
-                                                const query = volunteerSearch.toLowerCase();
-                                                return fullName.includes(query) || iljId.includes(query);
-                                            })
-                                            .map(v => (
-                                                <div
-                                                    key={v.id}
-                                                    className="p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-50 last:border-0 transition-colors"
-                                                    onClick={() => {
-                                                        setTaskForm(prev => ({ ...prev, assigneeId: v.id }));
-                                                        setVolunteerSearch(`${v.first_name} ${v.last_name} (${v.ilj_id})`);
-                                                        setShowVolList(false);
-                                                    }}
-                                                >
-                                                    <p className="text-sm font-semibold text-gray-900">{v.first_name} {v.last_name}</p>
-                                                    <p className="text-xs text-gray-500 font-mono">{v.ilj_id}</p>
-                                                </div>
-                                            ))
-                                        }
-                                        {allVolunteers.filter(v => `${v.first_name} ${v.last_name}`.toLowerCase().includes(volunteerSearch.toLowerCase())).length === 0 && (
-                                            <div className="p-3 text-xs text-gray-500 text-center">No volunteers found</div>
-                                        )}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Task Title</label>
-                        <input
-                            type="text"
-                            className="w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-medium"
-                            placeholder="e.g. Design Event Banner"
-                            value={taskForm.title}
-                            onChange={e => setTaskForm({ ...taskForm, title: e.target.value })}
-                            required
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Description</label>
-                        <textarea
-                            className="w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-medium"
-                            rows="4"
-                            placeholder="Details about the task or role opportunity..."
-                            value={taskForm.description}
-                            onChange={e => setTaskForm({ ...taskForm, description: e.target.value })}
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-2 uppercase">Deadline</label>
-                        <input
-                            type="date"
-                            className="w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 text-sm font-mono"
-                            value={taskForm.deadline}
-                            onChange={e => setTaskForm({ ...taskForm, deadline: e.target.value })}
-                            required
-                        />
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={creatingTask}
-                        className={`w-full py-3 rounded-lg font-bold transition-all shadow-md mt-4 flex items-center justify-center gap-2
-                            ${creatingTask ? 'bg-gray-400 cursor-not-allowed text-gray-100' : 'bg-[#ae2b2b] text-white hover:bg-[#8b1e1e]'}
-                        `}
-                    >
-                        {creatingTask ? (
-                            <>
-                                <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                                Assigning...
-                            </>
-                        ) : (
-                            assignmentType === 'general' ? 'Post Opportunity' : 'Assign Task'
-                        )}
-                    </button>
-                </form>
             </div>
         );
     };
@@ -2295,7 +1864,21 @@ const PodManagementHub = () => {
         return null;
     };
 
+    const selectedProjectObj = projects.find(p => p.id === selectedProjectId) || null;
+
+    const isPeopleManagement = projectCode === PEOPLE_MANAGEMENT_PROJECT_CODE;
+
     const dynamicTabs = useMemo(() => {
+        if (projectCode === PEOPLE_MANAGEMENT_PROJECT_CODE) {
+            // People Management Pod: Onboarding → Volunteer Summary → Tickets → Ticket Summary
+            return [
+                { id: 'pm-onboarding', label: 'Volunteer Onboarding', icon: UserCheck },
+                { id: 'pm-summary', label: 'Volunteer Summary', icon: Users },
+                { id: 'pm-tickets', label: 'Ticket Management', icon: Ticket },
+                { id: 'tickets', label: 'Ticket Summary', icon: ClipboardList },
+                ...TABS.filter(t => ['overview', 'team', 'approvals', 'history'].includes(t.id)),
+            ];
+        }
         const tabs = [...TABS];
         if (projectCode === 'PRJ-010' || projectCode === 'PRJ-009') {
             tabs.push({ id: 'schedule', label: 'Schedule', icon: Calendar });
@@ -2312,7 +1895,7 @@ const PodManagementHub = () => {
                         <Users className="h-6 w-6 text-[#ae2b2b]" />
                         Pod Management Hub
                     </h1>
-                    <p className="text-gray-500 text-sm mt-0.5">Manage project details, team engagement, approvals, and tasks.</p>
+                    <p className="text-gray-500 text-sm mt-0.5">Manage project details, team engagement, and approvals.</p>
                 </div>
             </div>
 
@@ -2379,10 +1962,24 @@ const PodManagementHub = () => {
                         ) : (
                             <>
                                 {activeTab === 'overview' && renderOverviewTab()}
+                                {isPeopleManagement && activeTab === 'pm-onboarding' && <PMOnboarding onChanged={() => setTicketRefreshKey((k) => k + 1)} />}
+                                {isPeopleManagement && activeTab === 'pm-summary' && <PMVolunteerSummary user={user} />}
+                                {isPeopleManagement && activeTab === 'pm-tickets' && <PMTickets user={user} onChanged={() => setTicketRefreshKey((k) => k + 1)} />}
+                                {activeTab === 'volunteer-summary' && selectedProjectObj && (
+                                    <PodVolunteerSummary key={selectedProjectObj.id} project={selectedProjectObj} user={user} />
+                                )}
+                                {activeTab === 'tickets' && selectedProjectObj && (
+                                    <PodTicketsPanel
+                                        key={selectedProjectObj.id}
+                                        projectCode={selectedProjectObj.project_code}
+                                        title={`${selectedProjectObj.title?.trim()} — Ticket Summary`}
+                                        refreshKey={ticketRefreshKey}
+                                        onCreateTicket={POD_CONFIG_BY_CODE[selectedProjectObj.project_code] ? () => setShowPodTicketModal(true) : undefined}
+                                    />
+                                )}
                                 {activeTab === 'team' && renderTeamTab()}
                                 {activeTab === 'approvals' && renderApprovalsTab()}
                                 {activeTab === 'history' && renderHistoryTab()}
-                                {activeTab === 'tasks' && renderTasksTab()}
                                 {activeTab === 'schedule' && renderScheduleTab()}
                                 {activeTab === 'registrations' && renderRegistrationsTab()}
                             </>
@@ -2572,55 +2169,6 @@ const PodManagementHub = () => {
                 </div>
             )}
 
-            {/* Feedback & Star Rating Modal */}
-            {selectedTaskForFeedback && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl border">
-                        <div className="flex justify-between items-center mb-6">
-                            <div>
-                                <h3 className="text-lg font-bold text-gray-900 font-serif">Task Feedback</h3>
-                                <p className="text-xs text-gray-500 mt-0.5">{selectedTaskForFeedback.title}</p>
-                            </div>
-                            <button onClick={() => setSelectedTaskForFeedback(null)} className="p-2 hover:bg-gray-100 rounded-full transition-colors border">
-                                <X className="h-5 w-5 text-gray-400" />
-                            </button>
-                        </div>
-
-                        <div className="space-y-6">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 mb-3 uppercase tracking-wider">Rating</label>
-                                <div className="flex gap-2">
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                        <button
-                                            key={star}
-                                            onClick={() => setSelectedTaskForFeedback({ ...selectedTaskForFeedback, rating: star })}
-                                            className="p-1 transition-transform active:scale-95"
-                                        >
-                                            <Star className={`h-8 w-8 transition-colors ${star <= (selectedTaskForFeedback.rating || 5) ? "text-amber-450 fill-amber-400" : "text-gray-200 fill-gray-200"}`} />
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-700 mb-2 uppercase tracking-wider">Comments</label>
-                                <textarea
-                                    className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-[#ae2b2b]/20 focus:border-[#ae2b2b] outline-none transition-all resize-none min-h-[100px] font-medium"
-                                    placeholder="Write your feedback comments here..."
-                                    value={selectedTaskForFeedback.feedback_comments || ''}
-                                    onChange={(e) => setSelectedTaskForFeedback({ ...selectedTaskForFeedback, feedback_comments: e.target.value })}
-                                />
-                            </div>
-                            <button
-                                onClick={() => handleFeedbackSubmit(selectedTaskForFeedback.id, selectedTaskForFeedback.rating || 5, selectedTaskForFeedback.feedback_comments)}
-                                className="w-full py-3.5 bg-[#ae2b2b] hover:bg-[#8b1e1e] text-white rounded-xl font-bold shadow-lg flex items-center justify-center gap-2 transition-all text-xs"
-                            >
-                                <MessageSquare className="h-4 w-4" /> Save Feedback
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
             {/* Toast Notification */}
             {toastMessage && (
                 <div className="fixed bottom-4 right-4 bg-gray-900 text-white px-6 py-3 rounded-lg shadow-lg z-50 animate-in slide-in-from-bottom flex items-center gap-2 font-bold text-sm">
@@ -2628,6 +2176,13 @@ const PodManagementHub = () => {
                     {toastMessage}
                 </div>
             )}
+            <CommonCreateTicketModal
+                open={showPodTicketModal}
+                onOpenChange={setShowPodTicketModal}
+                initialPodCode={selectedProjectObj?.project_code || ""}
+                isAdminContext
+                onCreated={() => setTicketRefreshKey((k) => k + 1)}
+            />
         </div>
     );
 };

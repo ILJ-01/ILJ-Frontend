@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { registerVolunteer, checkEmailExists } from "@/lib/supabase";
+import { registerVolunteer, checkVolunteerDuplicate } from "@/lib/supabase";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -155,23 +155,47 @@ export default function VolunteerForm() {
         }
     }, [dob]);
 
+    // Show duplicate email / mobile errors on the fields themselves and scroll to the first one
+    function flagDuplicates({ emailExists, phoneExists }) {
+        if (emailExists) {
+            form.setError("email", { type: "duplicate", message: "This email is already registered with ILJ." });
+        }
+        if (phoneExists) {
+            form.setError("mobileNumber", { type: "duplicate", message: "This mobile number is already registered with ILJ." });
+        }
+        const which = [emailExists && "email ID", phoneExists && "mobile number"].filter(Boolean).join(" and ");
+        setSubmitResult({
+            success: false,
+            error: `This ${which} is already registered. Each volunteer can register only once — if you already have an ILJ ID, please log in instead.`
+        });
+        setTimeout(() => {
+            const el = document.querySelector('[aria-invalid="true"]');
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 50);
+    }
+
     async function onSubmit(values) {
         setIsSubmitting(true);
         setSubmitResult(null);
 
         try {
-            const emailExists = await checkEmailExists(values.email);
-            if (emailExists) {
-                setSubmitResult({
-                    success: false,
-                    error: 'This email is already registered. Please use a different email address.'
-                });
+            const { emailExists, phoneExists } = await checkVolunteerDuplicate(values.email, values.mobileNumber);
+            if (emailExists || phoneExists) {
+                flagDuplicates({ emailExists, phoneExists });
                 setIsSubmitting(false);
                 return;
             }
 
             const formDataWithAge = { ...values, age };
             const result = await registerVolunteer(formDataWithAge);
+
+            if (!result.success && (result.code === 'duplicate_email' || result.code === 'duplicate_phone')) {
+                flagDuplicates({
+                    emailExists: result.code === 'duplicate_email',
+                    phoneExists: result.code === 'duplicate_phone',
+                });
+                return;
+            }
 
             setSubmitResult(result);
 

@@ -1,5 +1,11 @@
 import { supabase } from "@/lib/supabase";
 import {
+  PEOPLE_MANAGEMENT_PROJECT_ID,
+  PM_FEEDBACK_CRITERIA,
+  pmFeedbackAvg,
+  pmActivityLabel,
+} from "@/lib/peopleManagement";
+import {
   BLOG_KNOWLEDGE_PROJECT_ID,
   FEEDBACK_CRITERIA as BK_FEEDBACK_CRITERIA,
 } from "@/lib/blogPodUtils";
@@ -105,6 +111,19 @@ export async function fetchCrossPodEvaluationData({ volunteerId = null } = {}) {
         .eq("volunteer_id", volunteerId)
     : supabase.from("digital_jinshasan_feedback").select("*");
 
+  const pmAssigneesQuery = volunteerId
+    ? supabase
+        .from("pm_ticket_assignees")
+        .select("id, ticket_id, volunteer_id, status, ticket:ticket_id(ticket_code, title, activity_type, activity_other)")
+        .eq("volunteer_id", volunteerId)
+    : supabase
+        .from("pm_ticket_assignees")
+        .select("id, ticket_id, volunteer_id, status, ticket:ticket_id(ticket_code, title, activity_type, activity_other)");
+
+  const pmFbQuery = volunteerId
+    ? supabase.from("pm_ticket_feedback").select("*").eq("volunteer_id", volunteerId)
+    : supabase.from("pm_ticket_feedback").select("*");
+
   const stcQuery = volunteerId
     ? supabase
         .from("spiritual_task_assignments")
@@ -138,6 +157,8 @@ export async function fetchCrossPodEvaluationData({ volunteerId = null } = {}) {
     djActsRes,
     djFbRes,
     stcRes,
+    pmAssigneesRes,
+    pmFbRes,
   ] = await Promise.all([
     volQuery,
     projQuery,
@@ -150,6 +171,8 @@ export async function fetchCrossPodEvaluationData({ volunteerId = null } = {}) {
     djActsQuery,
     djFbQuery,
     stcQuery,
+    pmAssigneesQuery,
+    pmFbQuery,
   ]);
 
   return {
@@ -164,6 +187,8 @@ export async function fetchCrossPodEvaluationData({ volunteerId = null } = {}) {
     djActivities: djActsRes.data || [],
     djFeedbacks: djFbRes.data || [],
     stcAssignments: stcRes.data || [],
+    pmAssignees: pmAssigneesRes.data || [],
+    pmFeedbacks: pmFbRes.data || [],
   };
 }
 
@@ -182,6 +207,8 @@ export function computeVolunteerEvaluationSummaries({
   djActivities = [],
   djFeedbacks = [],
   stcAssignments = [],
+  pmAssignees = [],
+  pmFeedbacks = [],
 }) {
   const projectsMap = Object.fromEntries(projects.map((p) => [p.id, p]));
   const bkTicketsMap = Object.fromEntries(bkTickets.map((t) => [t.id, t]));
@@ -370,6 +397,40 @@ export function computeVolunteerEvaluationSummaries({
         }
       });
 
+    // 6. People Management Pod tickets & 5-star ratings
+    const volPmAssignees = pmAssignees.filter((a) => a.volunteer_id === volId);
+    let completedPmCount = 0;
+    volPmAssignees.forEach((a) => {
+      const pod = ensurePod(PEOPLE_MANAGEMENT_PROJECT_ID, "PRJ-011", "People Management");
+      pod.totalItemsCount += 1;
+      if (a.status === "Done & Approved") {
+        completedPmCount += 1;
+        pod.completedItemsCount += 1;
+      }
+    });
+
+    pmFeedbacks
+      .filter((fb) => fb.volunteer_id === volId)
+      .forEach((fb) => {
+        const avg = pmFeedbackAvg(fb);
+        if (avg === null) return;
+        const pod = ensurePod(PEOPLE_MANAGEMENT_PROJECT_ID, "PRJ-011", "People Management");
+        const assignment = volPmAssignees.find((a) => a.id === fb.assignee_id);
+        const ticket = assignment?.ticket;
+        pod.ratings.push(avg);
+        activityRatings.push({
+          id: `pm-${fb.id}`,
+          sourcePod: "People Management",
+          itemCode: ticket?.ticket_code || "PM",
+          title: ticket?.title || "People Management Ticket",
+          activityName: ticket ? pmActivityLabel(ticket) : "Activity",
+          rating: avg,
+          criteriaBreakdown: PM_FEEDBACK_CRITERIA.map((c) => ({ key: c.key, label: c.label, score: fb[c.key] })),
+          feedbackText: fb.additional_feedback || "",
+          date: fb.created_at,
+        });
+      });
+
     const podContributions = Array.from(podMap.values())
       .map((p) => ({
         ...p,
@@ -418,7 +479,7 @@ export function computeVolunteerEvaluationSummaries({
       totalApprovedHours: Number(totalApprovedHours.toFixed(1)),
       totalLoggedHours: Number(totalLoggedHours.toFixed(1)),
       completedActivitiesCount:
-        completedTasksCount + completedBkCount + completedDjCount,
+        completedTasksCount + completedBkCount + completedDjCount + completedPmCount,
       completedStcCount: stcCounts[volId] || 0,
       overallAvgRating,
       totalReviewsCount: activityRatings.length,

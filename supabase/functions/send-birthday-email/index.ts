@@ -65,7 +65,7 @@ function generateBirthdayEmailHtml(name: string): string {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Happy Birthday from Team I ♥️ Jinshasan</title>
+  <title>Happy Birthday from Team I ❤️ Jinshasan</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -186,13 +186,12 @@ function generateBirthdayEmailHtml(name: string): string {
       <div class="salutation">Dear ${volunteerName},</div>
       
       <p>
-        Happy Birthday! 🎂✨ On your special day, Team I ♥️ Jinshasan wants to take a moment to celebrate you. 
-        Your dedication, selfless service, and unwavering spirit bring immense light and positive energy to our mission. 
-        We are deeply grateful to have you as a vital part of our family.
+        On behalf of the entire team I ❤️ Jinshasan (ILJ Foundation), we wish you a very Happy Birthday.
+        Your spirit and dedication as a Shasan Sevak helps us to make a real impact.
       </p>
 
       <div class="highlight-card">
-        May this year bring you boundless joy, vibrant health, great success, and deeper spiritual fulfillment. Keep shining and inspiring those around you!
+        May this year bring you good health, joy, and countless moments of fulfillment. We are truly grateful to have you as part of our journey of service.
       </div>
 
       <p>
@@ -215,8 +214,8 @@ function generateBirthdayEmailHtml(name: string): string {
       </div>
 
       <div class="closing">
-        Warm regards,<br/>
-        <strong>Team I ♥️ Jinshasan</strong>
+        With warm wishes,<br/>
+        <strong>Team I ❤️ Jinshasan</strong>
       </div>
     </div>
 
@@ -247,7 +246,7 @@ async function sendEmailViaResend(to: string, name: string): Promise<{ success: 
       body: JSON.stringify({
         from: "Team I ♥️ Jinshasan <no-reply@emails.ilovejinshasan.org>",
         to: [to],
-        subject: "Happy Birthday from Team I ♥️ Jinshasan! 🎂✨",
+        subject: "Happy Birthday from Team I ❤️ Jinshasan! 🎂",
         html: html,
         attachments: [
           {

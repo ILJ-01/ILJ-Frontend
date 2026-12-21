@@ -3,8 +3,10 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { CheckCircle, Clock, Star, MessageSquare, Calendar } from "lucide-react";
 import { downloadICS } from "@/lib/ics";
+import { JAINIFIC_PROJECT_ID } from "@/lib/podVolunteerFilter";
+import MyPMTickets from "@/components/pm/MyPMTickets";
 
-export default function TasksPage() {
+export default function MyTicketsPage() {
     const { user } = useAuth();
     const [tasks, setTasks] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -16,11 +18,12 @@ export default function TasksPage() {
     const fetchTasks = async () => {
         setLoading(true);
         try {
-            // 1. Fetch Assigned Tasks
+            // Jainific Pod tickets (stored in the legacy `tasks` table)
             const { data: taskData, error: taskError } = await supabase
                 .from('tasks')
                 .select('*, project:projects(title), event:events(title)')
                 .eq('assignee_id', user.id)
+                .eq('project_id', JAINIFIC_PROJECT_ID)
                 .order('deadline', { ascending: true });
 
             if (taskError) throw taskError;
@@ -59,10 +62,13 @@ export default function TasksPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-2xl font-bold text-gray-900">Task Board</h2>
-                <p className="text-gray-500">Manage your assigned tasks.</p>
+                <h2 className="text-2xl font-bold text-gray-900">My Tickets</h2>
+                <p className="text-gray-500">Tickets assigned to you. (Blog &amp; Knowledge and Digital Jinshasan tickets are in their Pod workspaces.)</p>
             </div>
 
+            <MyPMTickets userId={user?.id} />
+
+            <h3 className="text-lg font-bold text-gray-900">Jainific Tickets</h3>
             {loading ? (
                 <div className="flex justify-center p-12"><div className="animate-spin rounded-full h-10 w-10 border-b-2 border-[#ae2b2b]"></div></div>
             ) : (
@@ -70,7 +76,7 @@ export default function TasksPage() {
                     {tasks.length === 0 ? (
                             <div className="text-center py-16">
                                 <CheckCircle className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                                <p className="text-gray-500">No tasks assigned to you yet.</p>
+                                <p className="text-gray-500">No Jainific tickets assigned to you yet.</p>
                             </div>
                         ) : (
                             <div className="divide-y divide-gray-100">
@@ -101,7 +107,7 @@ export default function TasksPage() {
                                                                 startTime: new Date(task.deadline),
                                                                 endTime: new Date(task.deadline),
                                                             };
-                                                            downloadICS(event, `task_${task.id}.ics`);
+                                                            downloadICS(event, `jainific_ticket_${task.id}.ics`);
                                                         }}
                                                         className="text-xs text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 transition-colors"
                                                     >
@@ -117,7 +123,7 @@ export default function TasksPage() {
                                                     onClick={() => updateStatus(task.id, 'in_progress')}
                                                     className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
                                                 >
-                                                    Start Task
+                                                    Start
                                                 </button>
                                             )}
                                             {task.status === 'in_progress' && (

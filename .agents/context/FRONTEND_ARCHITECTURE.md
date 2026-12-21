@@ -108,6 +108,9 @@ src/
 │   ├── BlogDetail.jsx                # Legacy blog detail view (unrouted)
 │   ├── BlogList.jsx                  # Legacy blog listing (unrouted)
 │   ├── CommonCreateTicketModal.jsx   # Dashboard common Create Ticket modal with Pod selector & Pod workflows
+│   ├── pods/                         # PodVolunteerSummary, VolunteerRemarks, VolunteerPodAccess, BulkAssignPodsModal
+│   ├── tickets/                      # PodTicketsPanel (cross-Pod ticket summary + list)
+│   ├── NotifyModal.jsx               # WhatsApp notify modal: editable {name} template, image/video attachment, multi-recipient walk-through
 │   ├── Contact.jsx                   # Contact form component
 │   ├── CookieConsent.jsx             # GDPR cookie consent banner
 │   ├── ErrorBoundary.jsx             # React error boundary wrapper
@@ -148,7 +151,6 @@ src/
 │   ├── Project.jsx                   # Individual project detail page (relocated from components/)
 │   ├── Projects.jsx                  # Projects catalog wrapper
 │   ├── ReconnectRegistrationPage.jsx # Reconnect event registration (standalone layout)
-│   ├── ReflectAskQuestionPage.jsx    # Reflect Q&A submission form
 │   ├── ReflectRegistrationPage.jsx   # Reflect registration form (rendered by EventRegistrationPage)
 │   ├── SamarpanamPage.jsx            # SAMARPANAM event nomination form
 │   ├── SourceDetailPage.jsx          # Scriptural source detail page (QR target)
@@ -165,16 +167,17 @@ src/
 │   ├── admin/                        # Admin sub-pages (tab content & routed views)
 │   │   ├── AdminAppraisals.jsx
 │   │   ├── AdminBirthdays.jsx          # Combined Birthdays directory (Volunteers + Reflect/Reconnect/Veer-Vanshaj)
-│   │   ├── AdminEventRegistrations.jsx
+│   │   ├── AdminEventRegistrations.jsx # Common Registrations tab (programme sub-sections + Samarpanam)
+│   │   ├── AdminFeedbacks.jsx          # Common Feedbacks tab (programme → session)
 │   │   ├── AdminIdeas.jsx
-│   │   ├── AdminInquiries.jsx        # Also routed directly at /admin/inquiries (AdminRoute)
+│   │   ├── AdminQuestions.jsx        # Q&A (questions + categories); also routed at /admin/inquiries (AdminRoute)
+│   │   ├── AdminRequests.jsx         # Common Inquiries & Requests tab (inquiries, Kiva, Pathshala)
 │   │   ├── AdminKalyanMitras.jsx
 │   │   ├── AdminKivaSessions.jsx
 │   │   ├── AdminPeopleDirectory.jsx  # Unified volunteers & registrations directory with Sangh/location normalization
 │   │   ├── AdminRevaSessions.jsx
 │   │   ├── AdminSamarpanam.jsx
 │   │   ├── AdminSTC.jsx
-│   │   ├── AdminTasks.jsx
 │   │   ├── AdminTimesheets.jsx
 │   │   └── AdminVolunteerEvaluation.jsx # Central Cross-Pod Volunteer Evaluation tab wrapper
 │   │
@@ -191,7 +194,7 @@ src/
 │       ├── PodManagementHub.jsx      # Pod management hub
 │       ├── PoliciesPage.jsx          # Org policies viewer (also public at /policies)
 │       ├── ProfilePage.jsx           # Profile editing
-│       ├── TasksPage.jsx             # My tasks view
+│       ├── JainificTicketsPage.jsx   # My Jainific tickets (legacy tasks table, Jainific project only)
 │       ├── TeamLeaderHub.jsx         # Team leader dashboard
 │       ├── TimesheetPage.jsx         # Timesheet submission
 │       ├── VolunteerDashboard.jsx    # Legacy dashboard home (unrouted)
@@ -229,8 +232,8 @@ In `src/App.jsx`, `Home` is imported eagerly for fast initial paint. All other p
 | `/terms` | `TermsOfService` | Terms of service |
 | `/library` | `LibraryPage` | Sanskar Library catalog (public read-only; writes require sign-in) |
 | `/library-registration` | `LibraryRegistrationPage` | Library / Pathshala registration (`/library-registartion` redirects here) |
-| `/reflect-questions`, `/reflect/ask-question` | `ReflectAskQuestionPage` | Reflect Q&A submission |
-| `/ask-question`, `/ask-question/:token` | `AskQuestionPage` | General Q&A & private thread (`/have-a-question`, `/ask` redirect here) |
+| `/reflect-questions`, `/reflect/ask-question` | `Navigate` → `/ask-question?category=Reflect` | Legacy Reflect Q&A redirects |
+| `/ask-question`, `/ask-question/:token` | `AskQuestionPage` | Single Q&A platform & private thread with optional category (`?category=`); `/have-a-question`, `/ask` redirect here |
 | `/samarpanam` | `SamarpanamPage` | SAMARPANAM event nomination (`/samarpanam-nomination` redirects here) |
 | `/jainific`, `/jainific-feedback`, `/jainific/feedback` | `Navigate` → `/project/134f3fc8-8546-4bb3-b39a-e671bfcb0808` | Direct Jainific project & feedback redirects |
 
@@ -257,14 +260,14 @@ In `src/App.jsx`, `Home` is imported eagerly for fast initial paint. All other p
 | `/admin/dashboard` | `AdminRoute` | `AdminDashboard` | Tabbed admin portal |
 | `/admin/add-project` | `AdminRoute` | `AdminAddProject` | Create project |
 | `/admin/edit-project/:id` | `AdminRoute allowProjectManager` | `AdminEditProject` | Edit project (also Reva/Kiva project managers) |
-| `/admin/inquiries` | `AdminRoute` | `AdminInquiries` | Inquiries, feedback, and Q&A management |
+| `/admin/inquiries` | `AdminRoute` | `AdminQuestions` | Q&A management (standalone) |
 
 ### Volunteer Dashboard Routes (`DashboardLayout`)
 | Route | Guard | Component | Access |
 |---|---|---|---|
 | `/dashboard` | `Navigate` → `/dashboard/assigned-projects` | — | Default redirect |
 | `/dashboard/share-idea` | `ProtectedRoute` | `VolunteerIdeas` | All authenticated volunteers |
-| `/dashboard/tasks` | `ProtectedRoute` | `TasksPage` | All authenticated volunteers |
+| `/dashboard/jainific-tickets` | `ProtectedRoute` | `JainificTicketsPage` | All authenticated volunteers (`/dashboard/tasks` redirects here) |
 | `/dashboard/policies` | `ProtectedRoute` | `PoliciesPage` | All authenticated volunteers |
 | `/dashboard/timesheet` | `ProtectedRoute` | `TimesheetPage` | All authenticated volunteers |
 | `/dashboard/profile` | `ProtectedRoute` | `ProfilePage` | All authenticated volunteers |

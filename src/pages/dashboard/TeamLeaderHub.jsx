@@ -8,7 +8,7 @@ import {
     FileText, Mic, Palette, Camera, Calendar, Megaphone, School, Code, Shield, LayoutGrid, CheckSquare, Loader2,
     FileSpreadsheet
 } from "lucide-react";
-import { AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import * as XLSX from 'xlsx';
 import { downloadICS } from "@/lib/ics";
 
@@ -21,11 +21,7 @@ export default function TeamLeaderHub() {
     const [teams, setTeams] = useState([]);
     const [activeTeam, setActiveTeam] = useState("All");
 
-    // Task Assignment State
-    const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState("overview");
-    const [assignmentType, setAssignmentType] = useState('volunteer'); // 'volunteer' or 'team'
-    const [targetTeam, setTargetTeam] = useState("All");
     
     // Meetings State
     const [meetings, setMeetings] = useState([]);
@@ -35,135 +31,6 @@ export default function TeamLeaderHub() {
     const [editingMinutesFor, setEditingMinutesFor] = useState(null);
     const [minutesText, setMinutesText] = useState("");
     const [savingMinutes, setSavingMinutes] = useState(false);
-    const [creating, setCreating] = useState(false);
-
-    const [taskForm, setTaskForm] = useState({
-        title: "",
-        description: "",
-        deadline: "",
-        assigneeId: "" // Added assigneeId for the separate task assignment section
-    });
-
-    // Initialize targetTeam when teams are loaded
-    useEffect(() => {
-        if (teams.length > 0 && targetTeam === "All") {
-            setTargetTeam(teams[0]);
-        }
-    }, [teams]);
-
-    const handleAssignTask = async (e) => {
-        e.preventDefault();
-        if (creating) return;
-        setCreating(true);
-
-        // 1. Assignment from Modal (selectedVolunteer is already set)
-        if (selectedVolunteer) {
-            try {
-                await createTaskForVolunteer(selectedVolunteer, taskForm);
-                alert("Task assigned successfully!");
-                setIsTaskModalOpen(false);
-                setTaskForm(prev => ({ ...prev, title: "", description: "", deadline: "" }));
-            } catch (error) {
-                console.error("Task Error:", error);
-                alert("Failed to assign task.");
-            } finally {
-                setCreating(false);
-            }
-            return;
-        }
-
-
-        // 2. Assignment from Main Tab (Bulk or Selected Dropdown)
-        try {
-            if (assignmentType === 'volunteer') {
-                if (!taskForm.assigneeId) {
-                    alert("Please select a volunteer.");
-                    return;
-                }
-                const assignee = volunteers.find(v => v.id === taskForm.assigneeId);
-                await createTaskForVolunteer(assignee, taskForm);
-                alert("Task assigned successfully!");
-
-            } else if (assignmentType === 'team') {
-                // Assign to ALL filtered volunteers in the selected Team
-                const teamVolunteers = volunteers.filter(v =>
-                    [v.volunteering_preference1, v.volunteering_preference2, v.volunteering_preference3].includes(targetTeam)
-                );
-
-                if (teamVolunteers.length === 0) {
-                    alert(`No volunteers found in ${targetTeam}.`);
-                    return;
-                }
-
-                if (!confirm(`Assign this task to all ${teamVolunteers.length} volunteers in ${targetTeam}?`)) return;
-
-                // Create Tasks in Parallel (for simplicity in frontend)
-                // In production, better to use a backend function for batch insert + notifications
-                const tasksPromise = teamVolunteers.map(vol => createTaskForVolunteer(vol, taskForm));
-                await Promise.all(tasksPromise);
-
-                alert(`Task assigned to ${teamVolunteers.length} members!`);
-            }
-
-            // Reset Form but keep assignment type
-            setTaskForm(prev => ({ ...prev, title: "", description: "", deadline: "", assigneeId: "" }));
-
-        } catch (error) {
-            console.error("Bulk Assignment Error:", error);
-            alert("Failed to assign tasks.");
-        } finally {
-            setCreating(false);
-        }
-    };
-
-    // Helper to create task & send notifications
-    const createTaskForVolunteer = async (volunteer, formData) => {
-        // Create Task
-        const { error } = await supabase.from('tasks').insert({
-            title: formData.title,
-            description: formData.description,
-            assignee_id: volunteer.id,
-            deadline: formData.deadline ? new Date(formData.deadline) : null,
-            status: 'pending',
-        });
-        if (error) throw error;
-
-        // System Notification
-        await supabase.from('notifications').insert({
-            user_id: volunteer.id,
-            message: `New Task: ${formData.title}`,
-            is_read: false
-        });
-
-        // Email Notification
-        if (volunteer.email) {
-            try {
-                // Determine project title context
-                const teamContext = user.team_leader_for.split('|').find(t =>
-                    [volunteer.volunteering_preference1, volunteer.volunteering_preference2].includes(t.trim())
-                ) || activeTeam;
-
-                await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-task-email`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
-                    },
-                    body: JSON.stringify({
-                        to: volunteer.email,
-                        assignee_name: `${volunteer.first_name} ${volunteer.last_name}`,
-                        manager_name: `${user.first_name} ${user.last_name}`,
-                        project_title: teamContext || 'Team Task',
-                        task_title: formData.title,
-                        task_description: formData.description,
-                        deadline: formData.deadline
-                    })
-                });
-            } catch (e) {
-                console.error("Email send warning:", e);
-            }
-        }
-    };
 
     const teamMapping = {
         "Research & Documentation": { icon: FileText, color: "blue" },
@@ -420,12 +287,6 @@ export default function TeamLeaderHub() {
                     <Users className="h-4 w-4" /> Overview & Volunteers
                 </button>
                 <button
-                    onClick={() => setActiveTab("tasks")}
-                    className={`flex items-center gap-2 px-6 py-3 font-bold text-sm transition-all rounded-t-xl border-b-2 ${activeTab === "tasks" ? "border-[#ae2b2b] text-[#ae2b2b] bg-red-50" : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"}`}
-                >
-                    <CheckSquare className="h-4 w-4" /> Assign Tasks
-                </button>
-                <button
                     onClick={() => setActiveTab("meetings")}
                     className={`flex items-center gap-2 px-6 py-3 font-bold text-sm transition-all rounded-t-xl border-b-2 ${activeTab === "meetings" ? "border-[#ae2b2b] text-[#ae2b2b] bg-red-50" : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"}`}
                 >
@@ -545,96 +406,6 @@ export default function TeamLeaderHub() {
                 </motion.div>
             )}
 
-
-            {
-                activeTab === "tasks" && (
-                    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-white rounded-2xl shadow-lg border border-gray-100 p-8">
-                        <div className="max-w-2xl mx-auto space-y-8">
-                            <div className="text-center">
-                                <h2 className="text-2xl font-serif font-bold text-gray-900">Task Assignment Desk</h2>
-                                <p className="text-gray-500 mt-2">Delegate responsibilities to your team efficiently.</p>
-                            </div>
-
-                            {/* Toggle Switches */}
-                            <div className="flex bg-gray-100 p-1 rounded-xl">
-                                <button onClick={() => setAssignmentType('volunteer')} className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${assignmentType === 'volunteer' ? 'bg-white shadow text-[#ae2b2b]' : 'text-gray-500 hover:text-gray-700'}`}>
-                                    <User className="h-4 w-4" /> Specific Volunteer
-                                </button>
-                                <button onClick={() => setAssignmentType('team')} className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 ${assignmentType === 'team' ? 'bg-white shadow text-[#ae2b2b]' : 'text-gray-500 hover:text-gray-700'}`}>
-                                    <Users className="h-4 w-4" /> Entire Team Group
-                                </button>
-                            </div>
-
-                            <form onSubmit={handleAssignTask} className="space-y-6">
-                                {/* Team Context Selector */}
-                                <div className="bg-gray-50 p-6 rounded-2xl border border-gray-200 space-y-4">
-                                    <label className="block text-sm font-bold text-gray-700">1. Select Team Context</label>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        {teams.map(t => (
-                                            <button key={t} type="button" onClick={() => setTargetTeam(t)} className={`px-4 py-3 rounded-xl border text-left text-sm font-medium transition-all ${targetTeam === t ? 'border-[#ae2b2b] bg-red-50 text-[#ae2b2b] shadow-sm' : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
-                                                {t}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {assignmentType === 'volunteer' && (
-                                    <div>
-                                        <label className="block text-sm font-bold text-gray-700 mb-2">2. Select Volunteer</label>
-                                        <div className="relative">
-                                            <select
-                                                className="w-full p-4 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#ae2b2b] appearance-none"
-                                                value={taskForm.assigneeId || ""}
-                                                onChange={e => setTaskForm({ ...taskForm, assigneeId: e.target.value })}
-                                                required
-                                            >
-                                                <option value="">-- Choose Volunteer --</option>
-                                                {volunteers
-                                                    .filter(v => [v.volunteering_preference1, v.volunteering_preference2, v.volunteering_preference3].includes(targetTeam))
-                                                    .map(v => (
-                                                        <option key={v.id} value={v.id}>{v.first_name} {v.last_name} ({v.ilj_id})</option>
-                                                    ))}
-                                            </select>
-                                            <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 rotate-90" />
-                                        </div>
-                                        <p className="text-xs text-gray-500 mt-2 px-1">Only showing volunteers interested in {targetTeam}.</p>
-                                    </div>
-                                )}
-
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">{assignmentType === 'volunteer' ? '3' : '2'}. Task Details</label>
-                                    <div className="space-y-4">
-                                        <input type="text" required className="w-full p-4 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#ae2b2b]" placeholder="Task Title (e.g. Prepare Graphics)" value={taskForm.title} onChange={e => setTaskForm({ ...taskForm, title: e.target.value })} />
-                                        <textarea required rows="4" className="w-full p-4 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#ae2b2b]" placeholder="Detailed instructions..." value={taskForm.description} onChange={e => setTaskForm({ ...taskForm, description: e.target.value })}></textarea>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-bold text-gray-700 mb-2">Deadline</label>
-                                    <input type="date" className="w-full p-4 bg-white border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-[#ae2b2b]" value={taskForm.deadline} onChange={e => setTaskForm({ ...taskForm, deadline: e.target.value })} />
-                                </div>
-
-                                <button
-                                    type="submit"
-                                    disabled={creating}
-                                    className={`w-full py-4 bg-[#ae2b2b] text-white rounded-xl font-bold text-lg shadow-xl shadow-red-900/10 hover:shadow-red-900/20 transition-all hover:-translate-y-1 flex items-center justify-center gap-2 ${creating ? 'opacity-70 cursor-not-allowed hover:translate-y-0' : ''}`}
-                                >
-                                    {creating ? (
-                                        <>
-                                            <Loader2 className="h-5 w-5 animate-spin" />
-                                            {assignmentType === 'team' ? 'Assigning to Team...' : 'Assigning Task...'}
-                                        </>
-                                    ) : (
-                                        assignmentType === 'team' ? `Assign to All ${targetTeam} Members` : 'Assign Task to Volunteer'
-                                    )}
-                                </button>
-                            </form>
-                        </div>
-                    </motion.div>
-                )
-            }
-
-            
             {activeTab === "meetings" && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
                     <div className="bg-white rounded-2xl shadow-lg border border-gray-100 p-8">
@@ -918,12 +689,6 @@ export default function TeamLeaderHub() {
 
                                 <div className="mt-8 pt-6 border-t border-gray-100 flex justify-end items-center gap-4">
                                     <button
-                                        onClick={() => setIsTaskModalOpen(true)}
-                                        className="px-6 py-3 bg-white text-[#ae2b2b] border border-[#ae2b2b] rounded-2xl font-bold shadow-sm hover:bg-gray-50 transition-all flex items-center gap-2"
-                                    >
-                                        <CheckSquare className="h-4 w-4" /> Assign Task
-                                    </button>
-                                    <button
                                         onClick={() => setSelectedVolunteer(null)}
                                         className="px-8 py-3 bg-[#ae2b2b] text-white rounded-2xl font-bold shadow-lg hover:shadow-red-900/20 transition-all hover:-translate-y-0.5"
                                     >
@@ -935,82 +700,6 @@ export default function TeamLeaderHub() {
                     </div>
                 )}
             </AnimatePresence>
-
-            {/* Modal for Quick Task (Reused) */}
-            {
-                isTaskModalOpen && selectedVolunteer && (
-                    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                        <motion.div
-                            initial={{ scale: 0.9, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            className="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden"
-                        >
-                            <div className="p-6 border-b border-gray-100 flex justify-between items-center">
-                                <h3 className="text-lg font-bold text-gray-900">Assign Task to {selectedVolunteer.first_name}</h3>
-                                <button onClick={() => setIsTaskModalOpen(false)} className="text-gray-400 hover:text-gray-600">
-                                    <X size={24} />
-                                </button>
-                            </div>
-                            <form onSubmit={handleAssignTask} className="p-6 space-y-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Task Title</label>
-                                    <input
-                                        type="text"
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                        value={taskForm.title}
-                                        onChange={e => setTaskForm({ ...taskForm, title: e.target.value })}
-                                        required
-                                        placeholder="e.g. Prepare research report"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                                    <textarea
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                        rows="4"
-                                        value={taskForm.description}
-                                        onChange={e => setTaskForm({ ...taskForm, description: e.target.value })}
-                                        required
-                                        placeholder="Detailed instructions..."
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Deadline</label>
-                                    <input
-                                        type="date"
-                                        className="w-full border-gray-300 rounded-lg shadow-sm focus:ring-[#ae2b2b] focus:border-[#ae2b2b] p-2.5 border"
-                                        value={taskForm.deadline}
-                                        onChange={e => setTaskForm({ ...taskForm, deadline: e.target.value })}
-                                    />
-                                </div>
-                                <div className="pt-4 flex gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsTaskModalOpen(false)}
-                                        className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-lg font-bold hover:bg-gray-200 transition-colors"
-                                    >
-                                        Cancel
-                                    </button>
-                                    <button
-                                        type="submit"
-                                        disabled={creating}
-                                        className={`flex-1 py-2.5 bg-[#ae2b2b] text-white rounded-lg font-bold shadow-md hover:bg-[#902424] transition-colors flex items-center justify-center gap-2 ${creating ? 'opacity-70 cursor-not-allowed' : ''}`}
-                                    >
-                                        {creating ? (
-                                            <>
-                                                <Loader2 className="h-4 w-4 animate-spin" />
-                                                Assigning...
-                                            </>
-                                        ) : (
-                                            'Assign Task'
-                                        )}
-                                    </button>
-                                </div>
-                            </form>
-                        </motion.div>
-                    </div>
-                )
-            }
 
 
         </div>

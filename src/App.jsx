@@ -25,7 +25,6 @@ const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
 const LibraryPage = lazy(() => import("./pages/LibraryPage"));
 const LibraryRegistrationPage = lazy(() => import("./pages/LibraryRegistrationPage"));
-const ReflectAskQuestionPage = lazy(() => import("./pages/ReflectAskQuestionPage"));
 const ReconnectRegistrationPage = lazy(() => import("./pages/ReconnectRegistrationPage"));
 const KusumitUpdhanPage = lazy(() => import("./pages/KusumitUpdhanPage"));
 const AskQuestionPage = lazy(() => import("./pages/AskQuestionPage"));
@@ -40,10 +39,10 @@ const AdminLogin = lazy(() => import("./pages/AdminLogin"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminAddProject = lazy(() => import("./pages/AdminAddProject"));
 const AdminEditProject = lazy(() => import("./pages/AdminEditProject"));
-const AdminInquiries = lazy(() => import("./pages/admin/AdminInquiries"));
+const AdminQuestions = lazy(() => import("./pages/admin/AdminQuestions"));
 
 // Lazy-loaded Dashboard Pages
-const TasksPage = lazy(() => import("./pages/dashboard/TasksPage"));
+const MyTicketsPage = lazy(() => import("./pages/dashboard/MyTicketsPage"));
 const TimesheetPage = lazy(() => import("./pages/dashboard/TimesheetPage"));
 const ProfilePage = lazy(() => import("./pages/dashboard/ProfilePage"));
 const VolunteerIdeas = lazy(() => import("./pages/dashboard/VolunteerIdeas"));
@@ -102,8 +101,8 @@ function App() {
               <Route path="/library" element={<MainLayout><LibraryPage /></MainLayout>} />
               <Route path="/library-registration" element={<MainLayout><LibraryRegistrationPage /></MainLayout>} />
               <Route path="/library-registartion" element={<Navigate to="/library-registration" replace />} />
-              <Route path="/reflect-questions" element={<MainLayout><ReflectAskQuestionPage /></MainLayout>} />
-              <Route path="/reflect/ask-question" element={<MainLayout><ReflectAskQuestionPage /></MainLayout>} />
+              <Route path="/reflect-questions" element={<Navigate to="/ask-question?category=Reflect" replace />} />
+              <Route path="/reflect/ask-question" element={<Navigate to="/ask-question?category=Reflect" replace />} />
               <Route path="/reconnect-registration" element={<ReconnectRegistrationPage />} />
               <Route path="/kusumit-updhan" element={<MainLayout><KusumitUpdhanPage /></MainLayout>} />
               <Route path="/kusumit-updhan-registration" element={<Navigate to="/kusumit-updhan" replace />} />
@@ -144,14 +143,16 @@ function App() {
               <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
               <Route path="/admin/add-project" element={<AdminRoute><AdminAddProject /></AdminRoute>} />
               <Route path="/admin/edit-project/:id" element={<AdminRoute allowProjectManager><AdminEditProject /></AdminRoute>} />
-              <Route path="/admin/inquiries" element={<AdminRoute><AdminInquiries /></AdminRoute>} />
+              <Route path="/admin/inquiries" element={<AdminRoute><div className="p-6 md:p-8 bg-gray-50 min-h-screen"><AdminQuestions /></div></AdminRoute>} />
               <Route path="/blog-knowledge" element={<BlogKnowledgePodPage />} />
               <Route path="/digital-jinshasan" element={<DigitalJinshasanPodPage />} />
 
               {/* Volunteer Dashboard Routes */}
               <Route path="/dashboard" element={<Navigate to="/dashboard/assigned-projects" replace />} />
               <Route path="/dashboard/share-idea" element={<ProtectedRoute><DashboardLayout><VolunteerIdeas /></DashboardLayout></ProtectedRoute>} />
-              <Route path="/dashboard/tasks" element={<ProtectedRoute><DashboardLayout><TasksPage /></DashboardLayout></ProtectedRoute>} />
+              <Route path="/dashboard/my-tickets" element={<ProtectedRoute><DashboardLayout><MyTicketsPage /></DashboardLayout></ProtectedRoute>} />
+              <Route path="/dashboard/jainific-tickets" element={<Navigate to="/dashboard/my-tickets" replace />} />
+              <Route path="/dashboard/tasks" element={<Navigate to="/dashboard/my-tickets" replace />} />
               <Route path="/dashboard/policies" element={<ProtectedRoute><DashboardLayout><PoliciesPage /></DashboardLayout></ProtectedRoute>} />
               <Route path="/dashboard/timesheet" element={<ProtectedRoute><DashboardLayout><TimesheetPage /></DashboardLayout></ProtectedRoute>} />
               <Route path="/dashboard/profile" element={<ProtectedRoute><DashboardLayout><ProfilePage /></DashboardLayout></ProtectedRoute>} />
