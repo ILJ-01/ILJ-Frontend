@@ -7,6 +7,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import CommonCreateTicketModal from "@/components/CommonCreateTicketModal";
+import { POD_TICKET_CONFIGS } from "@/lib/podVolunteerFilter";
 
 export default function DashboardLayout({ children }) {
     const [isOpen, setIsOpen] = useState(true);
@@ -19,6 +20,13 @@ export default function DashboardLayout({ children }) {
     const [hasBlogTickets, setHasBlogTickets] = useState(false);
     const [hasDjActivities, setHasDjActivities] = useState(false);
     const [showCreateTicketModal, setShowCreateTicketModal] = useState(false);
+
+    // Only Pod Heads / Co-Heads of a Pod with a ticket workflow, CP/VCP and IT Admins can create tickets
+    const hasAllPodAccess = Boolean(user?.isCPOrVCP || user?.isITAdmin);
+    const headedTicketPodCodes = (user?.managed_projects || [])
+        .map((p) => p?.project_code)
+        .filter((code) => POD_TICKET_CONFIGS.some((c) => c.code === code));
+    const canCreateTickets = hasAllPodAccess || headedTicketPodCodes.length > 0;
 
     useEffect(() => {
         const handleResize = () => {
@@ -222,6 +230,7 @@ export default function DashboardLayout({ children }) {
                     </div>
 
                     <div className="flex items-center gap-3">
+                        {canCreateTickets && (
                         <button
                             type="button"
                             onClick={() => setShowCreateTicketModal(true)}
@@ -230,6 +239,7 @@ export default function DashboardLayout({ children }) {
                             <Ticket className="h-4 w-4" />
                             <span>Create Ticket</span>
                         </button>
+                        )}
                         <div className="relative">
                             <button
                                 onClick={() => setShowNotifications(!showNotifications)}
@@ -304,10 +314,13 @@ export default function DashboardLayout({ children }) {
                 </main>
             </div>
 
-            <CommonCreateTicketModal
-                open={showCreateTicketModal}
-                onOpenChange={setShowCreateTicketModal}
-            />
+            {canCreateTickets && (
+                <CommonCreateTicketModal
+                    open={showCreateTicketModal}
+                    onOpenChange={setShowCreateTicketModal}
+                    allowedPodCodes={hasAllPodAccess ? null : headedTicketPodCodes}
+                />
+            )}
         </div>
     );
 }

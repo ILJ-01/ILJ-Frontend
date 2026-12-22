@@ -70,6 +70,7 @@ export default function CommonCreateTicketModal({
   onCreated,
   isAdminContext = false,
   initialPodCode = "", // open directly on a Pod's ticket form (Pod Head dashboard)
+  allowedPodCodes = null, // null = all Pods (admin / CP / VCP); otherwise only these Pod codes
 }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -655,7 +656,9 @@ export default function CommonCreateTicketModal({
         ) : !selectedPod ? (
           /* STEP 1: Pod Selection */
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-2">
-            {POD_TICKET_CONFIGS.map((pod) => {
+            {POD_TICKET_CONFIGS.filter(
+              (pod) => !allowedPodCodes || allowedPodCodes.includes(pod.code)
+            ).map((pod) => {
               const Icon = POD_ICONS[pod.code] || Sparkles;
               return (
                 <button

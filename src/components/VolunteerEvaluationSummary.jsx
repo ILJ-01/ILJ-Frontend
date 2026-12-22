@@ -25,6 +25,34 @@ function formatShortDate(d) {
   }
 }
 
+function StarRow({ value = 0, size = "h-4 w-4" }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <Star
+          key={i}
+          className={`${size} ${i <= Math.round(value) ? "fill-amber-400 text-amber-400" : "fill-gray-100 text-gray-200"}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function StatTile({ icon: Icon, label, value, hint, accent = "text-gray-900", iconBg = "bg-gray-100 text-gray-500" }) {
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-3 min-w-0">
+      <div className="flex items-center gap-2">
+        <div className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${iconBg}`}>
+          <Icon className="h-4 w-4" />
+        </div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 leading-tight">{label}</p>
+      </div>
+      <p className={`text-2xl font-bold leading-tight mt-2 ${accent}`}>{value}</p>
+      {hint && <p className="text-[11px] text-gray-400 leading-snug mt-0.5">{hint}</p>}
+    </div>
+  );
+}
+
 /**
  * Reusable evaluation summary card for a single volunteer (used in ProfilePage & Admin volunteer modal).
  */
@@ -39,147 +67,144 @@ export function SingleVolunteerEvaluationCard({ summary, loading = false }) {
 
   if (!summary) return null;
 
+  const rated = summary.overallAvgRating !== null;
+  const maxHours = Math.max(1, ...summary.podContributions.map((p) => p.approvedHours || 0));
+
   return (
-    <div className="space-y-4">
-      {/* Top 4 Metrics */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-center">
-          <p className="text-xs font-medium text-amber-700">
-            Overall Star Rating
-          </p>
-          <p className="text-2xl font-bold text-amber-800 mt-1 flex items-center justify-center gap-1">
-            <Star className="h-5 w-5 fill-amber-400 text-amber-500" />
-            {summary.overallAvgRating !== null
-              ? `${summary.overallAvgRating} / 5`
-              : "N/A"}
-          </p>
-          <p className="text-[11px] text-amber-600 mt-0.5">
-            {summary.totalReviewsCount} review
-            {summary.totalReviewsCount === 1 ? "" : "s"}
-          </p>
+    <div className="@container space-y-4">
+      {/* Rating + key numbers (sized by the card's own width, not the screen) */}
+      <div className="grid grid-cols-1 @2xl:grid-cols-3 gap-3">
+        <div className="bg-gradient-to-br from-amber-50 to-white border border-amber-200 rounded-xl p-4 flex items-center justify-between gap-3 @2xl:flex-col @2xl:items-start @2xl:justify-center">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-700">Overall Star Rating</p>
+            {rated ? (
+              <div className="flex items-end gap-1.5 mt-1">
+                <span className="text-3xl font-bold text-amber-800 leading-none">{summary.overallAvgRating}</span>
+                <span className="text-sm text-amber-700 mb-0.5">/ 5</span>
+              </div>
+            ) : (
+              <p className="text-base font-semibold text-amber-800 mt-1">Not rated yet</p>
+            )}
+          </div>
+          <div className="flex flex-col items-end @2xl:items-start gap-1 shrink-0">
+            <StarRow value={rated ? summary.overallAvgRating : 0} />
+            <span className="text-xs text-amber-700 whitespace-nowrap">
+              {summary.totalReviewsCount} review{summary.totalReviewsCount === 1 ? "" : "s"}
+            </span>
+          </div>
         </div>
 
-        <div className="bg-white border border-gray-200 rounded-xl p-3.5 text-center">
-          <p className="text-xs font-medium text-gray-500">Total Pods</p>
-          <p className="text-2xl font-bold text-gray-900 mt-1">
-            {summary.totalProjectsCount}
-          </p>
-          <p className="text-[11px] text-gray-400 mt-0.5">Active ILJ Pods</p>
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl p-3.5 text-center">
-          <p className="text-xs font-medium text-gray-500">Approved Hours</p>
-          <p className="text-2xl font-bold text-[#ae2b2b] mt-1">
-            {summary.totalApprovedHours}h
-          </p>
-          <p className="text-[11px] text-gray-400 mt-0.5">
-            {summary.totalLoggedHours}h total logged
-          </p>
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl p-3.5 text-center">
-          <p className="text-xs font-medium text-gray-500">
-            Completed Activities
-          </p>
-          <p className="text-2xl font-bold text-emerald-700 mt-1">
-            {summary.completedActivitiesCount}
-          </p>
-          <p className="text-[11px] text-gray-400 mt-0.5">
-            {summary.completedStcCount} STC completed
-          </p>
+        <div className="@2xl:col-span-2 grid grid-cols-3 gap-3">
+          <StatTile
+            icon={FolderOpen}
+            label="Pods"
+            value={summary.totalProjectsCount}
+            iconBg="bg-[#ae2b2b]/10 text-[#ae2b2b]"
+          />
+          <StatTile
+            icon={Clock}
+            label="Hours"
+            value={`${summary.totalApprovedHours}h`}
+            hint={`${summary.totalLoggedHours}h logged`}
+            accent="text-[#ae2b2b]"
+            iconBg="bg-[#ae2b2b]/10 text-[#ae2b2b]"
+          />
+          <StatTile
+            icon={CheckCircle2}
+            label="Done"
+            value={summary.completedActivitiesCount}
+            hint={`${summary.completedStcCount} STC`}
+            accent="text-emerald-700"
+            iconBg="bg-emerald-50 text-emerald-600"
+          />
         </div>
       </div>
 
       {/* Pod-wise Contributions */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-2.5">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+      <div className="bg-white rounded-xl border border-gray-200 p-4">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5 mb-3">
           <FolderOpen className="h-3.5 w-3.5 text-[#ae2b2b]" />
-          Pod-wise Contributions ({summary.podContributions.length})
+          Pod-wise Contributions
         </h4>
         {summary.podContributions.length === 0 ? (
-          <p className="text-xs text-gray-500 italic">
-            No pod contributions recorded yet.
-          </p>
+          <p className="text-sm text-gray-500">No pod contributions recorded yet.</p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {summary.podContributions.map((pod) => (
-              <div
-                key={pod.projectId}
-                className="p-3 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-between gap-2 text-xs"
-              >
-                <div>
-                  <p className="font-bold text-gray-900">
-                    {pod.projectTitle}
-                    {pod.projectCode ? ` (${pod.projectCode})` : ""}
-                  </p>
-                  <p className="text-gray-500 mt-0.5">
-                    {pod.completedItemsCount}/{pod.totalItemsCount} activities
-                    completed &middot; {pod.approvedHours}h approved
-                  </p>
+          <div className="divide-y divide-gray-100">
+            {summary.podContributions.map((pod) => {
+              const title = pod.projectTitle === "General / Other" ? "Other / not linked to a Pod" : pod.projectTitle;
+              return (
+                <div key={pod.projectId} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 truncate">
+                        {title}
+                        {pod.projectCode && <span className="ml-1.5 text-xs font-normal text-gray-400">{pod.projectCode}</span>}
+                      </p>
+                      <p className="text-xs text-gray-500">
+                        {pod.approvedHours}h approved
+                        {pod.totalItemsCount > 0 && ` · ${pod.completedItemsCount} of ${pod.totalItemsCount} activities done`}
+                      </p>
+                    </div>
+                    {pod.avgRating !== null && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold shrink-0">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                        {pod.avgRating}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#ae2b2b]/70"
+                      style={{ width: `${Math.round(((pod.approvedHours || 0) / maxHours) * 100)}%` }}
+                    />
+                  </div>
                 </div>
-                {pod.avgRating !== null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold shrink-0">
-                    <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
-                    {pod.avgRating}
-                  </span>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
       {/* Individual Activity Ratings & Feedback */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-2.5">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5">
+      <div className="bg-white rounded-xl border border-gray-200 p-4">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1.5 mb-3">
           <Award className="h-3.5 w-3.5 text-[#ae2b2b]" />
-          Individual Activity Ratings &amp; Feedback (
-          {summary.activityRatings.length})
+          Ratings &amp; Feedback
+          {summary.activityRatings.length > 0 && <span className="text-gray-400">({summary.activityRatings.length})</span>}
         </h4>
         {summary.activityRatings.length === 0 ? (
-          <p className="text-xs text-gray-500 italic">
-            No activity ratings recorded yet.
-          </p>
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 border border-dashed border-gray-200">
+            <Award className="h-8 w-8 text-gray-300 shrink-0" />
+            <p className="text-sm text-gray-500">
+              No ratings yet. When a Pod Head approves your ticket work, their star rating and feedback will appear here.
+            </p>
+          </div>
         ) : (
-          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
             {summary.activityRatings.map((r) => (
-              <div
-                key={r.id}
-                className="p-3 rounded-lg bg-gray-50 border border-gray-200 text-xs space-y-1.5"
-              >
+              <div key={r.id} className="p-3 rounded-lg border border-gray-200 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-bold text-gray-900">
-                      {r.itemCode} &middot; {r.title}
-                    </span>
-                    <span className="ml-2 px-2 py-0.5 rounded bg-white border border-gray-200 text-gray-600 text-[10px] font-semibold">
-                      {r.sourcePod} — {r.activityName}
-                    </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900">{r.title}</p>
+                    <p className="text-xs text-gray-500">
+                      {r.itemCode} · {r.sourcePod} — {r.activityName} · {formatShortDate(r.date)}
+                    </p>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold shrink-0">
-                    <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                    {r.rating} / 5
-                  </span>
+                  <div className="flex flex-col items-end shrink-0">
+                    <StarRow value={r.rating} size="h-3.5 w-3.5" />
+                    <span className="text-xs font-semibold text-amber-800 mt-0.5">{r.rating} / 5</span>
+                  </div>
                 </div>
-
                 {r.criteriaBreakdown?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {r.criteriaBreakdown.map((c) => (
-                      <span
-                        key={c.key || c.label}
-                        className="px-1.5 py-0.5 rounded bg-white border border-amber-200 text-amber-800 text-[10px]"
-                      >
+                      <span key={c.key || c.label} className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-100 text-amber-800 text-[11px]">
                         {c.label}: {c.score}/5
                       </span>
                     ))}
                   </div>
                 )}
-
-                {r.feedbackText && (
-                  <p className="text-gray-600 italic">
-                    &ldquo;{r.feedbackText}&rdquo;
-                  </p>
-                )}
+                {r.feedbackText && <p className="text-sm text-gray-600 italic">&ldquo;{r.feedbackText}&rdquo;</p>}
               </div>
             ))}
           </div>
