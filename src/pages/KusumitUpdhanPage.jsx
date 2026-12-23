@@ -251,7 +251,7 @@ export default function KusumitUpdhanPage() {
               <div className="mt-4 flex flex-col sm:flex-row sm:flex-wrap items-start gap-2 text-xs sm:text-sm">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#240404]/55 backdrop-blur-xs border border-white/20 text-white font-semibold shadow-sm w-fit">
                   <CalendarDays className="h-3.5 w-3.5 text-[#f7d98c] shrink-0" />
-                  12 May 2027 – 29 May 2027 (18 Days)
+                  15 May 2027 – 01 June 2027 (18 Days)
                 </span>
                 {safeVenueUrl && (
                   <a
@@ -281,7 +281,7 @@ export default function KusumitUpdhanPage() {
                 <CalendarDays className="h-4 w-4 text-[#ae2b2b] shrink-0 mt-0.5" />
                 <div>
                   <span className="font-bold text-gray-900 block">Updhan Dates</span>
-                  12 May 2027 to 29 May 2027 (18 days)
+                  15 May 2027 to 01 June 2027 (18 days)
                 </div>
               </div>
               <div className="flex items-start gap-2.5">
@@ -735,11 +735,10 @@ export default function KusumitUpdhanPage() {
                               application_reference_other: active ? "" : prev.application_reference_other,
                             }))
                           }
-                          className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ${
-                            active
+                          className={`py-2.5 px-3 rounded-xl border text-xs sm:text-sm font-bold transition cursor-pointer ${active
                               ? "border-[#ae2b2b] bg-[#ae2b2b]/10 text-[#ae2b2b] ring-2 ring-[#ae2b2b]/20"
                               : "border-gray-200 bg-white text-gray-700 hover:border-gray-300"
-                          }`}
+                            }`}
                         >
                           {option}
                         </button>
